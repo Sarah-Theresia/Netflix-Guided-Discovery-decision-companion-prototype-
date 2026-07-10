@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=375px,initial-scale=1.0"/>
+  <title>Screen 9 – Results with Inline Transparency</title>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{
+      background:#141414;
+      font-family:'Inter',-apple-system,sans-serif;
+      color:#fff;
+      width:375px;
+      min-height:812px;
+    }
+
+    /* ── TOP NAV ── */
+    .top-nav{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;}
+    .back-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.08);border-radius:50%;}
+    .back-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .nav-logo{font-size:22px;font-weight:900;color:#E50914;}
+    .nav-profile{width:32px;height:32px;border-radius:4px;background:#E50914;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
+
+    /* ── RESULTS HEADER ── */
+    .results-header{padding:0 16px 20px;}
+    .results-eyebrow{font-size:12px;font-weight:500;color:#E50914;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
+    .results-title{font-size:22px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:4px;}
+    .results-sub{font-size:13px;color:#8C8C8C;line-height:1.5;}
+
+    /* ── INTENT SUMMARY PILL ── */
+    /* Compact strip showing the session context at a glance */
+    .intent-strip{
+      margin:0 16px 20px;
+      padding:12px 14px;
+      background:#1A1A1A;
+      border-radius:10px;
+      display:flex;align-items:center;gap:10px;
+      flex-wrap:wrap;
+    }
+    .intent-label{
+      font-size:11px;font-weight:600;color:#555;
+      text-transform:uppercase;letter-spacing:0.8px;
+      flex-shrink:0;
+    }
+    .intent-tags{
+      display:flex;gap:6px;flex-wrap:wrap;
+    }
+    .intent-tag{
+      height:22px;padding:0 10px;
+      background:#242424;
+      border-radius:11px;
+      font-size:11px;font-weight:500;color:#CCCCCC;
+      display:flex;align-items:center;gap:4px;
+    }
+    .intent-tag-icon{font-size:11px;line-height:1;}
+
+    /* ══════════════════════════════
+       REC CARD — WITH TRANSPARENCY
+       ══════════════════════════════ */
+    .rec-card{
+      margin:0 16px 20px;
+      background:#1F1F1F;
+      border-radius:10px;
+      overflow:hidden;
+      border:1px solid #2A2A2A;
+    }
+
+    /* Top half: poster + meta */
+    .rec-card-top{display:flex;}
+
+    .poster{width:90px;flex-shrink:0;position:relative;}
+    .poster-img{width:90px;height:134px;display:block;}
+    .p1{background:linear-gradient(160deg,#0d0d2b 0%,#2d1b4e 50%,#4a0a1a 100%);}
+    .p2{background:linear-gradient(160deg,#0d1f0d 0%,#1a3d20 50%,#0a2a1a 100%);}
+    .p3{background:linear-gradient(160deg,#1f1a0d 0%,#3d2a00 50%,#2a1500 100%);}
+    .poster-emoji{
+      position:absolute;inset:0;
+      display:flex;align-items:center;justify-content:center;
+      font-size:26px;
+    }
+
+    .rec-meta-col{
+      flex:1;
+      padding:14px 14px 12px;
+      display:flex;flex-direction:column;gap:5px;
+    }
+    .rec-title{font-size:15px;font-weight:800;color:#fff;line-height:1.2;}
+    .meta-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:1px;}
+    .meta-pill{height:18px;padding:0 7px;border-radius:4px;font-size:10px;font-weight:600;display:flex;align-items:center;}
+    .mp-rating{background:#E50914;color:#fff;}
+    .mp-time{background:#2A2A2A;color:#AAAAAA;}
+    .mp-genre{background:#2A2A2A;color:#AAAAAA;}
+    .rec-match{font-size:12px;color:#46d369;font-weight:700;}
+    .rec-synopsis{font-size:12px;color:#8C8C8C;line-height:1.5;margin-top:2px;}
+
+    /* ── TRANSPARENCY BLOCK ── */
+    /* Sits between poster+meta and the action buttons */
+    .rec-why{
+      margin:0 14px;
+      padding:10px 12px;
+      background:#181818;
+      border-radius:8px;
+      display:flex;flex-direction:column;gap:6px;
+      border:1px solid #252525;
+    }
+    .rec-why-label{
+      font-size:10px;font-weight:700;color:#555;
+      text-transform:uppercase;letter-spacing:0.9px;
+    }
+    .rec-why-reasons{
+      display:flex;flex-direction:column;gap:5px;
+    }
+    .rec-why-row{
+      display:flex;align-items:flex-start;gap:7px;
+    }
+    /* Bullet dot */
+    .why-bullet{
+      width:5px;height:5px;
+      border-radius:50%;
+      background:#E50914;
+      flex-shrink:0;
+      margin-top:5px;
+    }
+    .why-line{
+      font-size:12px;color:#AAAAAA;
+      line-height:1.5;
+    }
+    .why-line strong{
+      color:#CCCCCC;font-weight:600;
+    }
+
+    /* ── CARD ACTIONS ── */
+    .rec-actions{
+      display:flex;gap:8px;
+      padding:12px 14px 14px;
+    }
+    .btn-watch{
+      flex:1;height:38px;
+      background:#E50914;color:#fff;
+      font-size:13px;font-weight:700;
+      border-radius:7px;border:none;font-family:inherit;
+      display:flex;align-items:center;justify-content:center;gap:6px;
+    }
+    .btn-watch svg{width:11px;height:11px;fill:#fff;}
+    .btn-save{
+      width:38px;height:38px;
+      background:#2A2A2A;border-radius:7px;border:none;
+      display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    }
+    .btn-save svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .btn-not-feeling{
+      height:38px;padding:0 14px;
+      background:transparent;
+      border:1px solid #2A2A2A;
+      border-radius:7px;
+      color:#8C8C8C;
+      font-size:12px;font-weight:500;
+      font-family:inherit;
+      white-space:nowrap;
+    }
+
+    /* ── SHOW MORE ── */
+    .show-more-wrap{padding:4px 16px 80px;}
+    .btn-show-more{
+      width:100%;height:50px;
+      background:transparent;
+      border:1.5px solid rgba(255,255,255,0.2);
+      border-radius:10px;color:#fff;
+      font-size:14px;font-weight:600;
+      font-family:inherit;
+      display:flex;align-items:center;justify-content:center;
+    }
+
+    /* ── BOTTOM TAB BAR ── */
+    .tab-bar{position:fixed;bottom:0;left:0;width:375px;height:56px;background:#0A0A0A;border-top:1px solid #2A2A2A;display:flex;align-items:center;justify-content:space-around;}
+    .tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:44px;}
+    .tab svg{width:22px;height:22px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .tab.active svg{stroke:#fff;}
+    .tab.inactive svg{stroke:#8C8C8C;}
+    .tab-label{font-size:10px;font-weight:500;}
+    .tab.active .tab-label{color:#fff;}
+    .tab.inactive .tab-label{color:#8C8C8C;}
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAV -->
+  <div class="top-nav">
+    <div class="back-btn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
+    <div class="nav-logo">N</div>
+    <div class="nav-profile">S</div>
+  </div>
+
+  <!-- RESULTS HEADER -->
+  <div class="results-header">
+    <div class="results-eyebrow">Picks for you</div>
+    <div class="results-title">Here's what we found</div>
+    <div class="results-sub">3 matches based on tonight's preferences.</div>
+  </div>
+
+  <!-- ── INTENT SUMMARY STRIP ──
+       Shows the session context in one glance.
+       Anchors every "Recommended because" to the same source. -->
+  <div class="intent-strip">
+    <div class="intent-label">Tonight</div>
+    <div class="intent-tags">
+      <div class="intent-tag"><span class="intent-tag-icon">🌙</span> Relax After Work</div>
+      <div class="intent-tag"><span class="intent-tag-icon">⏱</span> ~90 min</div>
+      <div class="intent-tag"><span class="intent-tag-icon">🧍</span> Alone</div>
+      <div class="intent-tag"><span class="intent-tag-icon">🎬</span> Movie</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+       CARD 1 — SHUTTER ISLAND
+       ══════════════════════ -->
+  <div class="rec-card">
+    <div class="rec-card-top">
+      <div class="poster">
+        <div class="poster-img p1">
+          <div class="poster-emoji">🔮</div>
+        </div>
+      </div>
+      <div class="rec-meta-col">
+        <div class="rec-title">Shutter Island</div>
+        <div class="meta-pills">
+          <span class="meta-pill mp-rating">16+</span>
+          <span class="meta-pill mp-time">2h 18m</span>
+          <span class="meta-pill mp-genre">Thriller</span>
+        </div>
+        <div class="rec-match">97% Match</div>
+        <div class="rec-synopsis">A US Marshal investigates a disappearance on a remote island for the criminally insane.</div>
+      </div>
+    </div>
+
+    <!-- TRANSPARENCY BLOCK -->
+    <div class="rec-why">
+      <div class="rec-why-label">Recommended because</div>
+      <div class="rec-why-reasons">
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You wanted to <strong>relax tonight</strong> with something gripping but low-effort.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You have <strong>around 90 minutes</strong> — fits a feature film.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You frequently enjoy <strong>psychological thrillers</strong>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rec-actions">
+      <button class="btn-watch">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+        Watch Now
+      </button>
+      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      <button class="btn-not-feeling">Not Feeling It</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+       CARD 2 — BIRD BOX
+       ══════════════════════ -->
+  <div class="rec-card">
+    <div class="rec-card-top">
+      <div class="poster">
+        <div class="poster-img p2">
+          <div class="poster-emoji">🌲</div>
+        </div>
+      </div>
+      <div class="rec-meta-col">
+        <div class="rec-title">Bird Box</div>
+        <div class="meta-pills">
+          <span class="meta-pill mp-rating">15+</span>
+          <span class="meta-pill mp-time">2h 4m</span>
+          <span class="meta-pill mp-genre">Horror</span>
+        </div>
+        <div class="rec-match">94% Match</div>
+        <div class="rec-synopsis">A mother must navigate a world blindfolded to survive unseen creatures that drive people to madness.</div>
+      </div>
+    </div>
+
+    <!-- TRANSPARENCY BLOCK — different blend of current intent + history -->
+    <div class="rec-why">
+      <div class="rec-why-label">Recommended because</div>
+      <div class="rec-why-reasons">
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You're watching <strong>alone tonight</strong> — suspenseful solo watches tend to land well.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">Runtime fits your <strong>~90 minute</strong> window with a little room.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You've previously watched and enjoyed similar <strong>Netflix originals</strong>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rec-actions">
+      <button class="btn-watch">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+        Watch Now
+      </button>
+      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      <button class="btn-not-feeling">Not Feeling It</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+       CARD 3 — KNIVES OUT
+       ══════════════════════ -->
+  <div class="rec-card">
+    <div class="rec-card-top">
+      <div class="poster">
+        <div class="poster-img p3">
+          <div class="poster-emoji">🕵️</div>
+        </div>
+      </div>
+      <div class="rec-meta-col">
+        <div class="rec-title">Knives Out</div>
+        <div class="meta-pills">
+          <span class="meta-pill mp-rating">13+</span>
+          <span class="meta-pill mp-time">2h 10m</span>
+          <span class="meta-pill mp-genre">Mystery</span>
+        </div>
+        <div class="rec-match">91% Match</div>
+        <div class="rec-synopsis">A brilliant detective investigates the death of a patriarch in a sharp, witty whodunit.</div>
+      </div>
+    </div>
+
+    <!-- TRANSPARENCY BLOCK — leans on mood + genre history -->
+    <div class="rec-why">
+      <div class="rec-why-label">Recommended because</div>
+      <div class="rec-why-reasons">
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">Mystery films tend to match a <strong>relaxed, unwinding</strong> evening mood well.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">You've rated similar <strong>ensemble mystery</strong> films highly in the past.</div>
+        </div>
+        <div class="rec-why-row">
+          <div class="why-bullet"></div>
+          <div class="why-line">Slightly longer than your window — but consistently <strong>hard to put down</strong>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rec-actions">
+      <button class="btn-watch">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+        Watch Now
+      </button>
+      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      <button class="btn-not-feeling">Not Feeling It</button>
+    </div>
+  </div>
+
+  <!-- SHOW MORE -->
+  <div class="show-more-wrap">
+    <button class="btn-show-more">Show Me Three More</button>
+  </div>
+
+  <!-- BOTTOM TAB BAR -->
+  <div class="tab-bar">
+    <div class="tab active"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+  </div>
+
+</body>
+</html>

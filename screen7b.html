@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=375px,initial-scale=1.0"/>
+  <title>Screen 7B – After Chip Selected (Funnier)</title>
+  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{
+      background:#141414;
+      font-family:'Inter',-apple-system,sans-serif;
+      color:#fff;
+      width:375px;
+      min-height:812px;
+      display:flex;flex-direction:column;
+    }
+
+    /* ── TOP NAV ── */
+    .top-nav{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;}
+    .back-btn{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.08);border-radius:50%;}
+    .back-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .nav-logo{font-size:22px;font-weight:900;color:#E50914;}
+    .nav-profile{width:32px;height:32px;border-radius:4px;background:#E50914;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
+
+    .page-content{flex:1;padding:0 0 80px;}
+
+    /* ── HEADER — updated context ── */
+    .results-header{padding:0 16px 16px;}
+    .results-eyebrow{font-size:12px;font-weight:500;color:#E50914;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
+    .results-title{font-size:22px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:4px;}
+    .results-sub{font-size:13px;color:#8C8C8C;line-height:1.5;}
+
+    /* ── ACTIVE FILTER PILL ── */
+    .filter-applied{
+      margin:0 16px 16px;
+      display:flex;align-items:center;gap:8px;
+    }
+    .filter-pill{
+      height:28px;padding:0 12px;
+      background:rgba(229,9,20,0.12);
+      border:1px solid #E50914;
+      border-radius:14px;
+      font-size:12px;font-weight:600;color:#fff;
+      display:flex;align-items:center;gap:5px;
+    }
+    .filter-pill-icon{font-size:13px;}
+    .filter-clear{
+      width:18px;height:18px;
+      background:#2A2A2A;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      cursor:pointer;flex-shrink:0;
+    }
+    .filter-clear svg{width:10px;height:10px;fill:none;stroke:#AAAAAA;stroke-width:2.5;stroke-linecap:round;}
+    .filter-hint{font-size:12px;color:#8C8C8C;}
+
+    /* ── REFINE CHIPS ── */
+    .refine-section{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px;}
+    .refine-label{font-size:12px;font-weight:600;color:#8C8C8C;letter-spacing:0.4px;}
+    .chips-strip{display:flex;gap:8px;flex-wrap:wrap;}
+    .chip{
+      height:32px;padding:0 14px;
+      border-radius:16px;
+      font-size:12px;font-weight:500;
+      display:flex;align-items:center;gap:5px;
+      border:1px solid #3A3A3A;
+      background:#1F1F1F;color:#CCCCCC;
+      white-space:nowrap;
+    }
+    .chip.active{
+      background:rgba(229,9,20,0.12);
+      border-color:#E50914;color:#fff;
+    }
+    .chip-icon{font-size:13px;line-height:1;}
+
+    /* ── REC CARDS ── */
+    .rec-card{margin:0 16px 12px;background:#1F1F1F;border-radius:10px;overflow:hidden;border:1px solid #2A2A2A;position:relative;}
+    .new-badge{position:absolute;top:10px;right:10px;height:20px;padding:0 8px;background:#E50914;border-radius:4px;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;z-index:2;}
+    .rec-card-inner{display:flex;}
+    .poster{width:90px;flex-shrink:0;position:relative;}
+    .poster-img{width:90px;height:130px;display:block;}
+    .poster-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;}
+    .p1{background:linear-gradient(160deg,#2d1a0d 0%,#5c3a00 50%,#3d2200 100%);}
+    .p2{background:linear-gradient(160deg,#0d1f0d 0%,#1a3d20 50%,#0a2a1a 100%);}
+    .p3{background:linear-gradient(160deg,#1a1a3e 0%,#2d2060 50%,#1a0a3e 100%);}
+    .rec-details{flex:1;padding:14px 14px 0 14px;display:flex;flex-direction:column;gap:5px;}
+    .rec-title{font-size:15px;font-weight:800;color:#fff;line-height:1.2;}
+    .rec-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+    .meta-pill{height:18px;padding:0 7px;border-radius:4px;font-size:10px;font-weight:600;display:flex;align-items:center;}
+    .meta-rating{background:#E50914;color:#fff;}
+    .meta-runtime{background:#2A2A2A;color:#AAAAAA;}
+    .meta-genre{background:#2A2A2A;color:#AAAAAA;}
+    .rec-match{font-size:12px;color:#46d369;font-weight:600;}
+    .rec-desc{font-size:12px;color:#8C8C8C;line-height:1.5;margin-top:2px;}
+    .rec-actions{display:flex;gap:8px;padding:10px 14px 14px 14px;}
+    .btn-watch{flex:1;height:36px;background:#E50914;color:#fff;font-size:13px;font-weight:700;border-radius:7px;border:none;font-family:inherit;}
+    .btn-save{width:36px;height:36px;background:#2A2A2A;border-radius:7px;border:none;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .btn-save svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+    .not-feeling-row{padding:0 16px 8px;display:flex;align-items:center;justify-content:center;}
+    .btn-not-feeling{height:36px;padding:0 20px;background:transparent;border:none;color:#8C8C8C;font-size:13px;font-weight:500;font-family:inherit;display:flex;align-items:center;gap:6px;}
+    .btn-not-feeling svg{width:14px;height:14px;fill:none;stroke:#8C8C8C;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .swap-counter{text-align:center;font-size:11px;color:#555;padding-bottom:4px;}
+
+    .rec-card.dimmed{opacity:0.45;}
+
+    .show-more-wrap{padding:4px 16px 80px;}
+    .btn-show-more{width:100%;height:52px;background:transparent;border:1.5px solid rgba(255,255,255,0.3);border-radius:10px;color:#fff;font-size:14px;font-weight:600;font-family:inherit;display:flex;align-items:center;justify-content:center;}
+
+    /* ── BOTTOM TAB BAR ── */
+    .tab-bar{position:fixed;bottom:0;left:0;width:375px;height:56px;background:#0A0A0A;border-top:1px solid #2A2A2A;display:flex;align-items:center;justify-content:space-around;}
+    .tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:44px;}
+    .tab svg{width:22px;height:22px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .tab.active svg{stroke:#fff;}
+    .tab.inactive svg{stroke:#8C8C8C;}
+    .tab-label{font-size:10px;font-weight:500;}
+    .tab.active .tab-label{color:#fff;}
+    .tab.inactive .tab-label{color:#8C8C8C;}
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAV -->
+  <div class="top-nav">
+    <div class="back-btn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
+    <div class="nav-logo">N</div>
+    <div class="nav-profile">S</div>
+  </div>
+
+  <div class="page-content">
+
+    <!-- HEADER — updated for chip filter -->
+    <div class="results-header">
+      <div class="results-eyebrow">Refined for you</div>
+      <div class="results-title">Lighter picks, your pace</div>
+      <div class="results-sub">Showing funnier options that still fit your mood.</div>
+    </div>
+
+    <!-- ACTIVE FILTER INDICATOR -->
+    <div class="filter-applied">
+      <div class="filter-pill">
+        <span class="filter-pill-icon">😂</span>
+        Funnier
+        <div class="filter-clear">
+          <svg viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+        </div>
+      </div>
+      <span class="filter-hint">Tap × to reset</span>
+    </div>
+
+    <!-- CHIPS — Funnier is active -->
+    <div class="refine-section">
+      <div class="refine-label">Refine this pick</div>
+      <div class="chips-strip">
+        <div class="chip"><span class="chip-icon">💥</span> More Action</div>
+        <div class="chip active"><span class="chip-icon">😂</span> Funnier</div>
+        <div class="chip"><span class="chip-icon">😌</span> Less Intense</div>
+        <div class="chip"><span class="chip-icon">💔</span> More Emotional</div>
+        <div class="chip"><span class="chip-icon">👨‍👩‍👧</span> Family Friendly</div>
+        <div class="chip"><span class="chip-icon">🎲</span> Surprise Me</div>
+      </div>
+    </div>
+
+    <!-- CARD 1 — NEW PICK based on "Funnier" chip (The Grand Budapest Hotel) -->
+    <div class="rec-card">
+      <div class="new-badge">New Pick</div>
+      <div class="rec-card-inner">
+        <div class="poster">
+          <div class="poster-img p1">
+            <div class="poster-emoji">🏨</div>
+          </div>
+        </div>
+        <div class="rec-details">
+          <div class="rec-title">The Grand Budapest Hotel</div>
+          <div class="rec-meta">
+            <span class="meta-pill meta-rating">13+</span>
+            <span class="meta-pill meta-runtime">1h 40m</span>
+            <span class="meta-pill meta-genre">Comedy</span>
+          </div>
+          <div class="rec-match">93% Match</div>
+          <div class="rec-desc">A legendary hotel concierge and his protégé become embroiled in the theft of a priceless painting. Witty, warm and beautifully crafted.</div>
+        </div>
+      </div>
+      <div class="rec-actions">
+        <button class="btn-watch">▶ Watch Now</button>
+        <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="not-feeling-row">
+      <button class="btn-not-feeling">
+        <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Not Feeling It
+      </button>
+    </div>
+    <div class="swap-counter">1 swap remaining</div>
+
+    <!-- CARD 2 — dimmed -->
+    <div class="rec-card dimmed">
+      <div class="rec-card-inner">
+        <div class="poster">
+          <div class="poster-img p2">
+            <div class="poster-emoji">🎪</div>
+          </div>
+        </div>
+        <div class="rec-details">
+          <div class="rec-title">The Mitchells vs. the Machines</div>
+          <div class="rec-meta">
+            <span class="meta-pill meta-rating">PG</span>
+            <span class="meta-pill meta-runtime">1h 54m</span>
+            <span class="meta-pill meta-genre">Comedy</span>
+          </div>
+          <div class="rec-match">90% Match</div>
+          <div class="rec-desc">A quirky family accidentally becomes the last hope for humanity against a robot uprising.</div>
+        </div>
+      </div>
+      <div class="rec-actions">
+        <button class="btn-watch">▶ Watch Now</button>
+        <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      </div>
+    </div>
+
+    <!-- CARD 3 — dimmed -->
+    <div class="rec-card dimmed">
+      <div class="rec-card-inner">
+        <div class="poster">
+          <div class="poster-img p3">
+            <div class="poster-emoji">🪄</div>
+          </div>
+        </div>
+        <div class="rec-details">
+          <div class="rec-title">The Princess Bride</div>
+          <div class="rec-meta">
+            <span class="meta-pill meta-rating">PG</span>
+            <span class="meta-pill meta-runtime">1h 38m</span>
+            <span class="meta-pill meta-genre">Adventure</span>
+          </div>
+          <div class="rec-match">87% Match</div>
+          <div class="rec-desc">A timeless fairytale of true love, swashbuckling adventure, and sharp wit.</div>
+        </div>
+      </div>
+      <div class="rec-actions">
+        <button class="btn-watch">▶ Watch Now</button>
+        <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      </div>
+    </div>
+
+    <div class="show-more-wrap">
+      <button class="btn-show-more">Show Me Three More</button>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM TAB BAR -->
+  <div class="tab-bar">
+    <div class="tab active"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+  </div>
+
+</body>
+</html>
