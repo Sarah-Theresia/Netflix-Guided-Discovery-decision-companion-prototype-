@@ -1,1243 +1,2217 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=375px,initial-scale=1.0"/>
-  <title>Netflix Decision Companion — Interactive Prototype</title>
-  <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Netflix — Intent-Aware Discovery v2</title>
+  <!-- HANDOFF-01: Figma capture script removed for production build -->
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
-    /* ── RESET & BASE ── */
-    *{margin:0;padding:0;box-sizing:border-box;}
-    body{
-      background:#141414;
-      font-family:'Inter',-apple-system,sans-serif;
-      color:#fff;
-      width:375px;
-      min-height:812px;
-      overflow-x:hidden;
-    }
-
-    /* ══════════════════════════════════════════════════
-       ANIMATION TOKENS — Netflix motion system
-       All timings based on Netflix's interaction style:
-       - Micro feedback:  120ms  ease-out
-       - State change:    200ms  ease-out
-       - Screen transition: 300ms cubic-bezier(.4,0,.2,1)
-       - Loading/reveal:  400ms  ease
-    ══════════════════════════════════════════════════ */
+    /* ── TOKENS ── */
     :root{
       --t-micro:  120ms;
       --t-state:  200ms;
-      --t-screen: 300ms;
-      --t-reveal: 400ms;
-      --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
-      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-      --red:#E50914;
-      --bg:#141414;
-      --surface:#1F1F1F;
-      --surface2:#1A1A1A;
-      --border:#2A2A2A;
-      --text-dim:#8C8C8C;
-      --text-mid:#AAAAAA;
-      --text-body:#CCCCCC;
+      --t-screen: 280ms;
+      --t-reveal: 280ms; /* was 380ms — tighter reveal matches Netflix production timing */
+      --t-sheet:  300ms;
+      --ease:     cubic-bezier(0.4,0,0.2,1);   /* standard: symmetric in-out */
+      --ease-enter: cubic-bezier(0,0,0.2,1);   /* decelerate: fast start, slow settle — for entrances */
+      --ease-exit:  cubic-bezier(0.4,0,1,1);   /* accelerate: slow start, fast exit — for dismissals */
+      --red:      #E50914;
+      --bg:       #141414;
+      --surf:     #1F1F1F;
+      --surf2:    #1A1A1A;
+      --surf3:    #242424;
+      --border:   #2A2A2A;
+      --dim:      #8C8C8C;
+      --mid:      #AAAAAA;
+      --body:     #CCCCCC;
+      --green:    #46d369;
     }
-
-    /* ── SCREEN SYSTEM ── */
-    .screen{
-      position:absolute;
-      top:0;left:0;
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html,body{
+      background:#0a0a0a;
+      font-family:'Inter',-apple-system,sans-serif;
+      color:#fff;
+      /* Viewport fills entire browser — prototype frame is centred inside */
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+    /* Phone frame — centres the 375px prototype in any browser window */
+    #prototype-frame{
       width:375px;
       min-height:812px;
-      background:var(--bg);
-      display:none;
-      flex-direction:column;
-      opacity:0;
-      transform:translateX(32px);
-      transition:
-        opacity var(--t-screen) var(--ease-out),
-        transform var(--t-screen) var(--ease-out);
-    }
-    .screen.active{
-      display:flex;
-      opacity:1;
-      transform:translateX(0);
-    }
-    /* Slide-out going back */
-    .screen.exit-left{
-      opacity:0;
-      transform:translateX(-32px);
-      pointer-events:none;
-    }
-
-    /* ── TOP NAV ── */
-    .top-nav{
-      display:flex;align-items:center;
-      padding:16px 16px 12px;gap:12px;
-    }
-    .back-btn{
-      width:36px;height:36px;
-      display:flex;align-items:center;justify-content:center;
-      background:rgba(255,255,255,0.08);
-      border-radius:50%;
-      cursor:pointer;
-      /* 1. MICRO: press feedback */
-      transition:background var(--t-micro) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out);
-    }
-    .back-btn:active{
-      background:rgba(255,255,255,0.15);
-      transform:scale(0.92);
-    }
-    .back-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-    .nav-title{font-size:15px;font-weight:600;}
-
-    /* ── PROGRESS BAR ── */
-    .progress-wrap{padding:0 16px 24px;display:flex;flex-direction:column;gap:6px;}
-    .progress-label{font-size:11px;color:var(--text-dim);display:flex;justify-content:space-between;}
-    .progress-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
-    .progress-fill{
-      height:100%;background:var(--red);border-radius:2px;
-      /* Animate progress bar fill on screen enter */
-      transition:width 0.5s var(--ease-out);
-    }
-
-    /* ── QUESTION AREA ── */
-    .question-area{padding:0 16px;flex:1;display:flex;flex-direction:column;}
-    .question-eyebrow{
-      font-size:12px;font-weight:500;color:var(--red);
-      letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;
-      /* Staggered reveal */
-      opacity:0;transform:translateY(8px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) 80ms forwards;
-    }
-    .question-title{
-      font-size:24px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:8px;
-      opacity:0;transform:translateY(8px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) 140ms forwards;
-    }
-    .question-sub{
-      font-size:14px;color:var(--text-dim);line-height:1.5;margin-bottom:28px;
-      opacity:0;transform:translateY(8px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) 190ms forwards;
-    }
-
-    @keyframes reveal-up{
-      to{opacity:1;transform:translateY(0);}
-    }
-
-    /* ══════════════════════════════════════
-       2. MOOD CARD SELECTION ANIMATION
-       Press: scale down + border flash
-       Release: spring back + checkmark pop
-    ══════════════════════════════════════ */
-    .option-btn{
-      width:100%;height:60px;
-      background:var(--surface);
-      border:1.5px solid var(--border);
-      border-radius:10px;
-      display:flex;align-items:center;
-      padding:0 20px;gap:16px;
-      cursor:pointer;
-      /* Stagger cards in on screen enter */
-      opacity:0;transform:translateY(12px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) var(--stagger, 240ms) forwards;
-      /* Press feedback */
-      transition:
-        border-color var(--t-state) var(--ease-out),
-        background var(--t-state) var(--ease-out),
-        transform var(--t-micro) var(--ease-out),
-        box-shadow var(--t-state) var(--ease-out);
-      user-select:none;
-    }
-    .option-btn:nth-child(1){--stagger:240ms;}
-    .option-btn:nth-child(2){--stagger:290ms;}
-    .option-btn:nth-child(3){--stagger:340ms;}
-    .option-btn:nth-child(4){--stagger:390ms;}
-
-    /* Active press state */
-    .option-btn:active{transform:scale(0.98);}
-
-    /* Selected state */
-    .option-btn.selected{
-      border-color:var(--red);
-      box-shadow:0 0 0 1px rgba(229,9,20,0.25), inset 0 0 0 1px rgba(229,9,20,0.08);
-    }
-    .option-btn.selected .option-icon{
-      background:rgba(229,9,20,0.15);
-      transition:background var(--t-state) var(--ease-out);
-    }
-    .option-icon{
-      width:34px;height:34px;background:#2A2A2A;border-radius:8px;
-      display:flex;align-items:center;justify-content:center;
-      font-size:17px;flex-shrink:0;
-      transition:background var(--t-state) var(--ease-out);
-    }
-    .option-text{flex:1;}
-    .option-label{font-size:15px;font-weight:600;color:#fff;}
-
-    /* Checkmark circle */
-    .option-check{
-      width:22px;height:22px;border-radius:50%;
-      border:1.5px solid var(--border);
-      display:flex;align-items:center;justify-content:center;flex-shrink:0;
-      transition:
-        background var(--t-state) var(--ease-out),
-        border-color var(--t-state) var(--ease-out),
-        transform var(--t-state) var(--ease-spring);
-    }
-    .option-btn.selected .option-check{
-      background:var(--red);border-color:var(--red);
-      /* Spring pop on selection */
-      transform:scale(1.15);
-    }
-    /* Settle back */
-    .option-btn.selected.settled .option-check{
-      transform:scale(1);
-      transition:transform 0.3s var(--ease-spring);
-    }
-    .option-btn.selected .option-check::after{
-      content:'';width:6px;height:10px;
-      border:2px solid #fff;border-top:none;border-left:none;
-      transform:rotate(45deg) translate(-1px,-1px);display:block;
-      /* Checkmark draw animation */
-      animation:check-draw 150ms var(--ease-out) forwards;
-    }
-    @keyframes check-draw{
-      from{opacity:0;transform:rotate(45deg) translate(-1px,-1px) scale(0.5);}
-      to{opacity:1;transform:rotate(45deg) translate(-1px,-1px) scale(1);}
-    }
-
-    /* ── TILE CARDS (screen 3) ── */
-    .tile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
-    .tile{
-      background:var(--surface);border:1.5px solid var(--border);
-      border-radius:10px;padding:22px 12px 18px;
-      display:flex;flex-direction:column;align-items:center;gap:8px;
-      cursor:pointer;position:relative;min-height:120px;justify-content:center;
-      opacity:0;transform:translateY(12px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) var(--stagger,240ms) forwards;
-      transition:border-color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out),
-                 box-shadow var(--t-state) var(--ease-out);
-      user-select:none;
-    }
-    .tile:nth-child(1){--stagger:240ms;}
-    .tile:nth-child(2){--stagger:290ms;}
-    .tile:active{transform:scale(0.97);}
-    .tile.selected{border-color:var(--red);box-shadow:0 0 0 1px rgba(229,9,20,0.25);}
-    .tile-emoji{font-size:30px;line-height:1;}
-    .tile-label{font-size:14px;font-weight:700;color:#fff;text-align:center;}
-    .tile-check{
-      position:absolute;top:10px;right:10px;
-      width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);
-      transition:background var(--t-state) var(--ease-out),
-                 border-color var(--t-state) var(--ease-out),
-                 transform var(--t-state) var(--ease-spring);
-    }
-    .tile.selected .tile-check{
-      background:var(--red);border-color:var(--red);transform:scale(1.2);
-    }
-    .tile.selected.settled .tile-check{transform:scale(1);}
-    .tile.selected .tile-check::after{
-      content:'';width:5px;height:9px;
-      border:2px solid #fff;border-top:none;border-left:none;
-      transform:rotate(45deg) translate(-1px,-1px);display:block;
-      animation:check-draw 150ms var(--ease-out) forwards;
-    }
-
-    .tile-wide{
-      background:var(--surface);border:1.5px solid var(--border);
-      border-radius:10px;padding:16px 20px;
-      display:flex;align-items:center;gap:16px;cursor:pointer;
-      opacity:0;transform:translateY(12px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) 340ms forwards;
-      transition:border-color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out);
-    }
-    .tile-wide:active{transform:scale(0.99);}
-    .tile-wide.selected{border-color:var(--red);}
-    .tile-wide-emoji{font-size:26px;}
-    .tile-wide-text{flex:1;}
-    .tile-wide-label{font-size:15px;font-weight:700;color:#fff;}
-    .tile-wide-check{
-      width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);flex-shrink:0;
-      transition:background var(--t-state) var(--ease-out),
-                 border-color var(--t-state) var(--ease-out);
-    }
-    .tile-wide.selected .tile-wide-check{background:var(--red);border-color:var(--red);}
-    .tile-wide.selected .tile-wide-check::after{
-      content:'';width:6px;height:10px;
-      border:2px solid #fff;border-top:none;border-left:none;
-      transform:rotate(45deg) translate(-1px,-1px);display:block;
-      animation:check-draw 150ms var(--ease-out) forwards;
-    }
-
-    /* ── VIBE GRID (screen 4) ── */
-    .vibe-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-    .vibe-card{
-      background:var(--surface);border:1.5px solid var(--border);
-      border-radius:10px;padding:22px 12px 18px;
-      display:flex;flex-direction:column;align-items:center;gap:8px;
-      cursor:pointer;position:relative;
-      opacity:0;transform:translateY(12px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) var(--stagger,240ms) forwards;
-      transition:border-color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out),
-                 box-shadow var(--t-state) var(--ease-out);
-      user-select:none;
-    }
-    .vibe-card:nth-child(1){--stagger:240ms;}
-    .vibe-card:nth-child(2){--stagger:280ms;}
-    .vibe-card:nth-child(3){--stagger:320ms;}
-    .vibe-card:nth-child(4){--stagger:360ms;}
-    .vibe-card:active{transform:scale(0.97);}
-    .vibe-card.selected{border-color:var(--red);box-shadow:0 0 0 1px rgba(229,9,20,0.25);}
-    .vibe-big-emoji{font-size:32px;line-height:1;}
-    .vibe-name{font-size:14px;font-weight:700;color:#fff;text-align:center;}
-    .vibe-check{
-      position:absolute;top:10px;right:10px;
-      width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);
-      transition:background var(--t-state) var(--ease-out),
-                 border-color var(--t-state) var(--ease-out),
-                 transform var(--t-state) var(--ease-spring);
-    }
-    .vibe-card.selected .vibe-check{background:var(--red);border-color:var(--red);transform:scale(1.2);}
-    .vibe-card.selected.settled .vibe-check{transform:scale(1);}
-    .vibe-card.selected .vibe-check::after{
-      content:'';width:5px;height:9px;
-      border:2px solid #fff;border-top:none;border-left:none;
-      transform:rotate(45deg) translate(-1px,-1px);display:block;
-      animation:check-draw 150ms var(--ease-out) forwards;
-    }
-    .selected-summary{
-      margin-top:20px;padding:12px 16px;
-      background:var(--surface);border-radius:10px;
-      display:flex;align-items:center;gap:10px;
-      opacity:0;
-      transition:opacity 0.3s var(--ease-out);
-    }
-    .selected-summary.visible{opacity:1;}
-    .summary-dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex-shrink:0;}
-    .summary-text{font-size:13px;color:var(--text-mid);}
-    .summary-text strong{color:#fff;font-weight:600;}
-
-    /* ── CTA BUTTON ── */
-    .cta-area{padding:24px 16px 40px;}
-    .btn-continue{
-      width:100%;height:52px;background:var(--red);color:#fff;
-      font-size:15px;font-weight:700;border-radius:10px;border:none;font-family:inherit;
-      cursor:pointer;
-      opacity:0;transform:translateY(8px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) 460ms forwards;
-      transition:transform var(--t-micro) var(--ease-out),
-                 opacity var(--t-micro) var(--ease-out),
-                 box-shadow var(--t-state) var(--ease-out);
-    }
-    .btn-continue:active{transform:scale(0.98);}
-    .btn-continue:hover{box-shadow:0 4px 20px rgba(229,9,20,0.35);}
-    .btn-continue:disabled{opacity:0.35;pointer-events:none;}
-
-    /* ══════════════════════════════════════════
-       3. LOADING SCREEN — RECOMMENDATION REVEAL
-    ══════════════════════════════════════════ */
-    #screen-loading{
-      display:none;
-      flex-direction:column;
-      align-items:center;
-      justify-content:center;
-      gap:24px;
-      min-height:812px;
-    }
-    #screen-loading.active{display:flex;opacity:1;transform:none;}
-
-    .loading-logo{font-size:32px;font-weight:900;color:var(--red);}
-    .loading-label{font-size:14px;color:var(--text-dim);letter-spacing:0.3px;}
-
-    /* Animated dots loader */
-    .loading-dots{display:flex;gap:7px;align-items:center;}
-    .dot{
-      width:8px;height:8px;border-radius:50%;background:var(--red);
-      animation:dot-pulse 1.2s var(--ease-out) infinite;
-    }
-    .dot:nth-child(2){animation-delay:0.15s;}
-    .dot:nth-child(3){animation-delay:0.3s;}
-    @keyframes dot-pulse{
-      0%,80%,100%{transform:scale(0.6);opacity:0.4;}
-      40%{transform:scale(1);opacity:1;}
-    }
-
-    /* Scanning progress bar */
-    .loading-bar{
-      width:200px;height:2px;background:#2A2A2A;border-radius:1px;overflow:hidden;
-    }
-    .loading-bar-fill{
-      height:100%;background:var(--red);border-radius:1px;
-      animation:scan 1.8s var(--ease-out) forwards;
-    }
-    @keyframes scan{
-      0%{width:0%;}
-      60%{width:75%;}
-      100%{width:100%;}
-    }
-
-    /* ══════════════════════════════════════
-       4. RESULTS + "NOT FEELING IT" SWAP
-    ══════════════════════════════════════ */
-    #screen-results{padding-bottom:80px;}
-
-    .results-header{padding:0 16px 16px;}
-    .results-eyebrow{font-size:12px;font-weight:500;color:var(--red);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;}
-    .results-title{font-size:22px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:4px;}
-    .results-sub{font-size:13px;color:var(--text-dim);line-height:1.5;}
-
-    .intent-strip{
-      margin:0 16px 16px;padding:12px 14px;
-      background:var(--surface2);border-radius:10px;
-      display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    }
-    .intent-label{font-size:11px;font-weight:600;color:#555;text-transform:uppercase;letter-spacing:0.8px;flex-shrink:0;}
-    .intent-tags{display:flex;gap:6px;flex-wrap:wrap;}
-    .intent-tag{height:22px;padding:0 10px;background:#242424;border-radius:11px;font-size:11px;font-weight:500;color:var(--text-body);display:flex;align-items:center;gap:4px;}
-
-    /* Rec card */
-    .rec-card{
-      margin:0 16px 16px;background:var(--surface);
-      border-radius:10px;overflow:hidden;border:1px solid var(--border);
-      /* Staggered reveal */
-      opacity:0;transform:translateY(16px);
-      animation:reveal-up var(--t-reveal) var(--ease-out) var(--stagger,100ms) forwards;
-    }
-    .rec-card:nth-child(1){--stagger:100ms;}
-    .rec-card:nth-child(2){--stagger:180ms;}
-    .rec-card:nth-child(3){--stagger:260ms;}
-
-    .rec-card-top{display:flex;}
-    .poster{width:90px;flex-shrink:0;position:relative;}
-    .poster-img{width:90px;height:134px;display:block;}
-    .p1{background:linear-gradient(160deg,#0d0d2b,#2d1b4e,#4a0a1a);}
-    .p2{background:linear-gradient(160deg,#0d1f0d,#1a3d20,#0a2a1a);}
-    .p3{background:linear-gradient(160deg,#1f1a0d,#3d2a00,#2a1500);}
-    .poster-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;}
-    .rec-meta-col{flex:1;padding:14px 14px 12px;display:flex;flex-direction:column;gap:5px;}
-    .rec-title{font-size:15px;font-weight:800;color:#fff;line-height:1.2;}
-    .meta-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:1px;}
-    .meta-pill{height:18px;padding:0 7px;border-radius:4px;font-size:10px;font-weight:600;display:flex;align-items:center;}
-    .mp-r{background:var(--red);color:#fff;}
-    .mp-t{background:#2A2A2A;color:var(--text-mid);}
-    .mp-g{background:#2A2A2A;color:var(--text-mid);}
-    .rec-match{font-size:12px;color:#46d369;font-weight:700;}
-    .rec-synopsis{font-size:12px;color:var(--text-dim);line-height:1.5;margin-top:2px;}
-
-    /* Transparency block */
-    .rec-why{
-      margin:0 14px;padding:10px 12px;
-      background:#181818;border-radius:8px;
-      display:flex;flex-direction:column;gap:6px;
-      border:1px solid #252525;
-    }
-    .rec-why-label{font-size:10px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:0.9px;}
-    .rec-why-reasons{display:flex;flex-direction:column;gap:5px;}
-    .rec-why-row{display:flex;align-items:flex-start;gap:7px;}
-    .why-bullet{width:5px;height:5px;border-radius:50%;background:var(--red);flex-shrink:0;margin-top:5px;}
-    .why-line{font-size:12px;color:var(--text-mid);line-height:1.5;}
-    .why-line strong{color:var(--text-body);font-weight:600;}
-
-    .rec-actions{display:flex;gap:8px;padding:12px 14px 14px;}
-    .btn-watch{
-      flex:1;height:38px;background:var(--red);color:#fff;
-      font-size:13px;font-weight:700;border-radius:7px;border:none;font-family:inherit;
-      cursor:pointer;
-      transition:transform var(--t-micro) var(--ease-out),
-                 box-shadow var(--t-state) var(--ease-out);
-    }
-    .btn-watch:active{transform:scale(0.97);}
-    .btn-watch:hover{box-shadow:0 2px 12px rgba(229,9,20,0.4);}
-    .btn-save{
-      width:38px;height:38px;background:#2A2A2A;border-radius:7px;border:none;
-      display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;
-      transition:transform var(--t-micro) var(--ease-out),background var(--t-state) var(--ease-out);
-    }
-    .btn-save:active{transform:scale(0.92);}
-    .btn-save svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-
-    /* Not Feeling It */
-    .btn-not-feeling{
-      height:38px;padding:0 14px;
-      background:transparent;border:1px solid var(--border);
-      border-radius:7px;color:var(--text-dim);
-      font-size:12px;font-weight:500;font-family:inherit;
-      white-space:nowrap;cursor:pointer;
-      transition:border-color var(--t-state) var(--ease-out),
-                 color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out);
-    }
-    .btn-not-feeling:active{transform:scale(0.97);}
-    .btn-not-feeling:hover{border-color:#555;color:#ccc;}
-
-    /* ── SWAP ANIMATION (Not Feeling It) ── */
-    /* Card exit: slide left + fade */
-    @keyframes card-exit{
-      0%{opacity:1;transform:translateX(0);}
-      100%{opacity:0;transform:translateX(-24px);}
-    }
-    /* Card enter: slide from right + fade */
-    @keyframes card-enter{
-      0%{opacity:0;transform:translateX(24px);}
-      100%{opacity:1;transform:translateX(0);}
-    }
-    .card-exiting{
-      animation:card-exit 200ms var(--ease-out) forwards;
-      pointer-events:none;
-    }
-    .card-entering{
-      animation:card-enter 250ms var(--ease-out) 160ms both;
-    }
-    /* NEW badge on swapped card */
-    .new-badge{
-      position:absolute;top:10px;right:10px;
-      height:20px;padding:0 8px;
-      background:var(--red);border-radius:4px;
-      font-size:10px;font-weight:700;color:#fff;
-      display:flex;align-items:center;z-index:2;
-      animation:badge-pop 300ms var(--ease-spring) 300ms both;
-    }
-    @keyframes badge-pop{
-      0%{opacity:0;transform:scale(0.5);}
-      100%{opacity:1;transform:scale(1);}
-    }
-
-    /* Chips */
-    .refine-section{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px;}
-    .refine-label{font-size:12px;font-weight:600;color:var(--text-dim);letter-spacing:0.4px;}
-    .chips-strip{display:flex;gap:8px;flex-wrap:wrap;}
-    .chip{
-      height:32px;padding:0 14px;border-radius:16px;
-      font-size:12px;font-weight:500;
-      display:flex;align-items:center;gap:5px;
-      border:1px solid #3A3A3A;background:var(--surface);color:var(--text-body);
-      white-space:nowrap;cursor:pointer;
-      transition:border-color var(--t-state) var(--ease-out),
-                 background var(--t-state) var(--ease-out),
-                 color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out);
-    }
-    .chip:active{transform:scale(0.95);}
-    .chip.active{background:rgba(229,9,20,0.12);border-color:var(--red);color:#fff;}
-
-    /* Chips slide in */
-    .chips-hidden{
-      overflow:hidden;max-height:0;opacity:0;
-      transition:max-height 0.35s var(--ease-out),
-                 opacity 0.25s var(--ease-out);
-    }
-    .chips-hidden.visible{max-height:120px;opacity:1;}
-
-    /* Show more */
-    .show-more-wrap{padding:4px 16px 24px;}
-    .btn-show-more{
-      width:100%;height:50px;background:transparent;
-      border:1.5px solid rgba(255,255,255,0.2);border-radius:10px;
-      color:#fff;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;
-      transition:border-color var(--t-state) var(--ease-out),
-                 transform var(--t-micro) var(--ease-out);
-    }
-    .btn-show-more:active{transform:scale(0.99);}
-    .btn-show-more:hover{border-color:rgba(255,255,255,0.4);}
-
-    /* ══════════════════════════════════════
-       5. MOVIE DETAIL PAGE TRANSITION
-       Hero scales up from card position
-    ══════════════════════════════════════ */
-    #screen-detail{
-      transform:translateY(24px) scale(0.97);
-      opacity:0;
-      transition:
-        opacity var(--t-screen) var(--ease-out),
-        transform var(--t-screen) var(--ease-out);
-    }
-    #screen-detail.active{
-      opacity:1;
-      transform:translateY(0) scale(1);
-    }
-    .hero-poster{position:relative;width:375px;height:220px;overflow:hidden;}
-    .poster-bg{
-      width:100%;height:100%;
-      background:linear-gradient(160deg,#0d0d2b 0%,#2d1b4e 45%,#4a0a1a 100%);
+      margin:0 auto;
       position:relative;
+      background:var(--bg);
+      overflow:hidden;
     }
-    .poster-bg::before{
-      content:'';position:absolute;inset:0;
-      background:radial-gradient(ellipse at 65% 35%, rgba(120,40,200,0.35) 0%, transparent 55%),
-                 radial-gradient(ellipse at 25% 65%, rgba(200,50,50,0.2) 0%, transparent 50%);
-    }
-    .poster-big-emoji{
-      position:absolute;inset:0;
-      display:flex;align-items:center;justify-content:center;
-      font-size:72px;opacity:0.5;
-    }
-    .poster-fade{position:absolute;bottom:0;left:0;right:0;height:100px;background:linear-gradient(to top,#141414 0%,transparent 100%);}
-    .poster-nav{position:absolute;top:16px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:5;}
-    .icon-btn{
-      width:36px;height:36px;background:rgba(20,20,20,0.6);border-radius:50%;
-      display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);cursor:pointer;
-      transition:transform var(--t-micro) var(--ease-out),background var(--t-micro) var(--ease-out);
-    }
-    .icon-btn:active{transform:scale(0.9);background:rgba(20,20,20,0.8);}
-    .icon-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-    .detail-content{padding:0 0 100px;}
-    .title-block{padding:4px 16px 16px;display:flex;flex-direction:column;gap:8px;}
-    .movie-title{font-size:24px;font-weight:800;color:#fff;line-height:1.2;}
-    .meta-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-    .meta-match{font-size:13px;font-weight:700;color:#46d369;}
-    .meta-year,.meta-runtime{font-size:13px;color:var(--text-mid);}
-    .meta-badge{height:18px;padding:0 6px;border:1px solid var(--text-mid);border-radius:3px;font-size:11px;color:var(--text-mid);display:flex;align-items:center;font-weight:500;}
-    .action-btns{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px;}
-    .btn-play{
-      width:100%;height:44px;background:#fff;color:#000;
-      font-size:15px;font-weight:700;border-radius:4px;border:none;font-family:inherit;
-      display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
-      transition:transform var(--t-micro) var(--ease-out);
-    }
-    .btn-play:active{transform:scale(0.99);}
-    .btn-play svg{width:16px;height:16px;fill:#000;}
-    .synopsis-detail{padding:0 16px 16px;font-size:14px;color:var(--text-body);line-height:1.6;}
 
-    /* Why match inside detail */
-    .why-match{
-      margin:0 16px 20px;background:var(--surface2);border-radius:10px;overflow:hidden;
+    /* ── FOCUS STYLES — WCAG 2.4.7 (AA) ── */
+    /* P0: zero focus styles existed — keyboard users had no visible indicator */
+    :focus-visible{
+      outline:2px solid var(--red);
+      outline-offset:3px;
+      border-radius:inherit;
     }
-    .why-match::before{content:'';display:block;height:2px;background:linear-gradient(to right,var(--red),transparent);}
-    .why-match-inner{padding:16px;display:flex;flex-direction:column;gap:12px;}
-    .why-match-title{display:flex;align-items:center;gap:8px;}
-    .why-match-title-text{font-size:13px;font-weight:700;color:#fff;}
-    .why-divider{height:1px;background:var(--border);}
-    .why-reasons{display:flex;flex-direction:column;gap:10px;}
-    .why-reason{display:flex;align-items:flex-start;gap:10px;}
-    .why-reason-icon{width:28px;height:28px;background:#222;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;margin-top:1px;}
-    .why-reason-text{flex:1;font-size:13px;color:var(--text-body);line-height:1.5;}
-    .why-reason-text strong{color:#fff;font-weight:600;}
-    .why-match-close{font-size:12px;color:var(--text-dim);line-height:1.55;border-top:1px solid #222;padding-top:10px;}
+    /* circular elements need larger offset */
+    .back-btn:focus-visible,
+    .icon-btn:focus-visible,
+    .sheet-close:focus-visible,
+    .feedback-dismiss:focus-visible{
+      outline-offset:4px;
+    }
+    /* suppress default outline on elements that have their own focus treatment */
+    .conv-opt:focus-visible,
+    .seg:focus-visible,
+    .mood-chip:focus-visible{
+      outline:2px solid var(--red);
+      outline-offset:2px;
+    }
+
+    /* ── SCREEN LAYER ── */
+    #app{position:relative;width:375px;min-height:812px;overflow:hidden;}
+    .screen{
+      position:absolute;top:0;left:0;
+      width:375px;min-height:812px;
+      background:var(--bg);
+      display:none;flex-direction:column;
+      /* screen enter: 40px displacement — more directional legibility */
+      opacity:0;transform:translateX(40px);
+    }
+    .screen.active{display:flex;opacity:1;transform:translateX(0);}
+    /* Homepage scrolls natively when content exceeds viewport */
+    #s-home{overflow-y:auto;height:812px;}
+    #s-results{overflow-y:auto;height:812px;}
+
+    /* staggered content reveal */
+    @keyframes up{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+    /* content reveals use ease-enter: decelerated settle feels more natural than symmetric */
+    .reveal{opacity:0;animation:up var(--t-reveal) var(--ease-enter) var(--d,0ms) forwards;}
+
+    /* ── SHARED NAV ── */
+    .top-nav{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:16px 16px 0;position:relative;z-index:5;
+    }
+    /* no-bottom-pad modifier used on homepage nav so hero overlaps correctly */
+    .top-nav.no-bottom-pad{padding-bottom:0;}
+    .n-logo{font-size:26px;font-weight:900;color:var(--red);line-height:1;}
+    .nav-right{display:flex;align-items:center;gap:14px;}
+    .nav-icon svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .avatar{width:32px;height:32px;border-radius:4px;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
+    /* touch target: visually 36px but padding extends hit area to 44×44 */
+    .back-btn{
+      width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.08);
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      padding:4px;margin:-4px;
+      transition:background var(--t-micro) var(--ease),transform var(--t-micro) var(--ease);
+    }
+    .back-btn:active{background:rgba(255,255,255,0.16);transform:scale(0.92);}
+    .back-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 
     /* ── BOTTOM TAB BAR ── */
-    .tab-bar{position:fixed;bottom:0;left:0;width:375px;height:56px;background:#0A0A0A;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:100;}
+    .tab-bar{position:sticky;bottom:0;left:0;width:375px;height:56px;background:#0A0A0A;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:200;margin-top:auto;flex-shrink:0;}
     .tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:44px;cursor:pointer;}
-    .tab svg{width:22px;height:22px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .tab svg{width:22px;height:22px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;} /* aria-hidden applied via CSS pointer-events; add aria-hidden in production */
     .tab.active svg{stroke:#fff;}
-    .tab.inactive svg{stroke:#8C8C8C;}
+    .tab.inactive svg{stroke:var(--dim);}
     .tab-label{font-size:10px;font-weight:500;}
     .tab.active .tab-label{color:#fff;}
-    .tab.inactive .tab-label{color:#8C8C8C;}
+    .tab.inactive .tab-label{color:var(--dim);}
 
-    /* Global page wrapper for scrolling */
-    #app{position:relative;width:375px;min-height:812px;overflow:hidden;}
+    /* ══════════════════════════════════════
+       SCREEN 1 — HOMEPAGE + MOOD PICKER
+    ══════════════════════════════════════ */
+
+    /* Hero */
+    .hero{position:relative;width:375px;height:272px;margin-top:-64px;overflow:hidden;}
+    /* Hero — Stranger Things backdrop */
+    .hero-bg{
+      width:100%;height:100%;
+      background:#141414; /* dark fallback while image loads */
+      position:relative;overflow:hidden;
+    }
+    .hero-bg-img{
+      position:absolute;inset:0;width:100%;height:100%;
+      object-fit:cover;object-position:center 25%;
+      opacity:0.82;display:block;
+      z-index:0;
+    }
+    /* Dark vignette so title text stays legible */
+    .hero-bg::before{
+      content:'';position:absolute;inset:0;z-index:1;
+      background:linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.05) 0%,
+        rgba(0,0,0,0.0)  40%,
+        rgba(0,0,0,0.55) 100%
+      );
+    }
+    .hero-fade{position:absolute;bottom:0;left:0;right:0;height:160px;z-index:2;background:linear-gradient(to top,var(--bg) 0%,rgba(20,20,20,.6) 50%,transparent 100%);}
+    .hero-content{position:absolute;bottom:16px;left:16px;right:16px;z-index:3;}
+    .hero-title{font-size:22px;font-weight:800;color:#fff;letter-spacing:.3px;margin-bottom:4px;}
+    .hero-genres{font-size:12px;color:var(--mid);margin-bottom:10px;}
+    .hero-btns{display:flex;gap:8px;}
+    /* hero buttons: increased to 40px height — closer to 44px standard */
+    .btn-play-hero{
+      display:flex;align-items:center;gap:6px;height:40px;padding:0 18px;
+      background:#fff;color:#000;font-size:13px;font-weight:700;border-radius:4px;border:none;cursor:pointer;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-play-hero:active{transform:scale(0.97);}
+    .btn-play-hero svg{width:13px;height:13px;fill:#000;}
+    .btn-mylist{
+      display:flex;align-items:center;height:40px;padding:0 14px;
+      background:rgba(51,51,51,.85);color:#fff;font-size:13px;font-weight:600;
+      border-radius:4px;border:1px solid rgba(255,255,255,.3);cursor:pointer;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-mylist:active{transform:scale(0.97);}
+
+    /* ══════════════════════════════════════════════
+       DECISION COMPANION — evolved entry point
+       Replaces large mood card widget with slim
+       inline banner native to Netflix row system
+    ══════════════════════════════════════════════ */
+
+    /* Slim banner — sits between hero and content rows */
+    .companion-banner{
+      margin:20px 16px 0;
+      background:var(--surf);
+      border-radius:10px;
+      padding:16px 18px;
+      display:flex;align-items:center;gap:14px;
+      cursor:pointer;
+      border:1px solid var(--border);
+      transition:background var(--t-state) var(--ease),
+                 border-color var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+    }
+    .companion-banner:hover{background:#252525;border-color:#3A3A3A;}
+    .companion-banner:active{transform:scale(0.99);}
+    .companion-banner-icon{
+      width:36px;height:36px;border-radius:8px;
+      background:rgba(229,9,20,.1);border:1px solid rgba(229,9,20,.2);
+      display:flex;align-items:center;justify-content:center;
+      flex-shrink:0;
+    }
+    .companion-banner-icon svg{width:16px;height:16px;fill:var(--red);}
+    .companion-banner-text{flex:1;}
+    .companion-banner-title{font-size:14px;font-weight:600;color:#fff;line-height:1.2;}
+    .companion-banner-sub{font-size:12px;color:var(--dim);margin-top:2px;}
+    .companion-banner-arrow{
+      flex-shrink:0;color:var(--dim);
+    }
+    .companion-banner-arrow svg{
+      width:16px;height:16px;fill:none;stroke:var(--dim);
+      stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+    }
+    /* Dismissed state */
+    .companion-banner.dismissed{
+      opacity:0;transform:translateY(-6px);
+      max-height:0;margin:0;padding:0;border:none;
+      transition:opacity 250ms var(--ease),transform 250ms var(--ease),
+                 max-height 300ms var(--ease),margin 300ms var(--ease),
+                 padding 300ms var(--ease);
+      pointer-events:none;
+    }
+
+    /* ══════════════════════════════════════════════
+       CONVERSATIONAL SHEET — replaces 3-group form
+       Single question at a time, 2 taps to result
+    ══════════════════════════════════════════════ */
+
+    /* Conversation question heading */
+    .conv-q{
+      font-size:19px;font-weight:700;color:#fff;
+       line-height:1.3;margin-bottom:8px;
+    }
+    .conv-sub{
+      font-size:13px;color:var(--dim);
+      line-height:1.5;margin-bottom:24px;
+    }
+
+    /* Large answer tiles — recognition not recall */
+    .conv-options{display:flex;flex-direction:column;gap:12px;}
+    .conv-opt{
+      width:100%;padding:16px 18px;
+      background:var(--surf3);
+      border:1.5px solid transparent;
+      border-radius:10px;
+      display:flex;align-items:center;gap:14px;
+      cursor:pointer;text-align:left;font-family:inherit;
+      transition:background var(--t-state) var(--ease),
+                 border-color var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+    }
+    .conv-opt:active{transform:scale(0.98);background:rgba(229,9,20,.06);}
+    .conv-opt.sel{background:rgba(229,9,20,.1);border-color:var(--red);}
+    .conv-opt-icon{font-size:22px;line-height:1;flex-shrink:0;width:28px;text-align:center;}
+    .conv-opt-text{flex:1;}
+    .conv-opt-label{font-size:15px;font-weight:600;color:#fff;display:block;}
+    .conv-opt-hint{font-size:12px;color:var(--mid);display:block;margin-top:2px;} /* contrast fix: #AAAAAA on #242424 = 5.08:1 ✅ */
+
+    /* Step indicator — minimal dots */
+    .conv-steps{
+      display:flex;gap:6px;align-items:center;
+      margin-bottom:22px;
+    }
+    .conv-step-dot{
+      width:20px;height:3px;border-radius:2px;
+      background:var(--border);
+      transition:background var(--t-state) var(--ease),width var(--t-state) var(--ease);
+    }
+    .conv-step-dot.active{background:var(--red);width:28px;}
+    .conv-step-dot.done{background:rgba(229,9,20,.4);}
+
+    /* Sheet content areas — swap between steps */
+    .conv-step{display:none;}
+    /* in-sheet step advance: ease-enter, shorter distance (6px vs 10px for full-screen) */
+    .conv-step.active{display:block;animation:up 220ms var(--ease-enter) forwards;}
+    /* Step 2 needs top padding matching the conv-sub margin-bottom on step 1 (24px)
+       so "Familiar ground..." has the same breathing room from the last option as
+       "We'll match your mood" has from the first option */
+    #conv-step-2{padding-top:24px;}
+
+    /* Find button inside sheet */
+    .btn-conv-find{
+      width:100%;height:52px;background:var(--red);color:#fff;
+      font-size:15px;font-weight:700;border-radius:4px;border:none;
+      font-family:inherit;cursor:pointer;margin-top:24px;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      transition:transform var(--t-micro) var(--ease),
+                 box-shadow var(--t-state) var(--ease),
+                 opacity var(--t-state) var(--ease);
+    }
+    .btn-conv-find:disabled{opacity:0.35;pointer-events:none;}
+    .btn-conv-find:active{transform:scale(0.98);}
+    .btn-conv-find:hover{box-shadow:0 4px 20px rgba(229,9,20,.35);}
+    .btn-conv-find svg{width:14px;height:14px;fill:#fff;}
+    /* ── MOOD SELECTION removed — replaced by companion banner + conversational sheet ── */
+    /* CSS-01: orphaned .mood-card, .mood-chip, .mood-grid, .btn-mood-* rules removed */
+
+    /* Content rows */
+    .content-section{padding-top:28px;}
+    .row-label{font-size:15px;font-weight:600;color:#fff;margin-left:16px;margin-bottom:12px;}
+    .cards-strip{
+      display:flex;gap:8px;padding:0 16px;
+      overflow-x:auto;overflow-y:hidden;
+      scrollbar-width:none;
+      -webkit-overflow-scrolling:touch;
+    }
+    .cards-strip::-webkit-scrollbar{display:none;}
+    /* ── IMAGE LOADING SHIMMER ── */
+    /* Shows while poster images load — matches Netflix production placeholder behavior */
+    @keyframes shimmer{
+      0%{background-position:200% 0;}
+      100%{background-position:-200% 0;}
+    }
+    .card-p:not(:has(img)),
+    .card-l:not(:has(img)),
+    .hero-rec-poster:not(:has(img)),
+    .alt-poster:not(:has(img)){
+      background:linear-gradient(90deg,var(--surf3) 25%,#2e2e2e 50%,var(--surf3) 75%);
+      background-size:200% 100%;
+      animation:shimmer 1.4s infinite;
+    }
+
+    /* ── POSTER IMAGES ── */
+    .card-p{flex-shrink:0;width:100px;height:150px;border-radius:6px;position:relative;overflow:hidden;cursor:pointer;transition:transform var(--t-micro) var(--ease);background:var(--surf3);}
+    .card-p:active{transform:scale(0.96);}
+    .card-l{flex-shrink:0;width:160px;border-radius:6px;position:relative;overflow:hidden;background:transparent;display:flex;flex-direction:column;gap:0;}
+    .card-l-thumb{width:160px;height:90px;border-radius:6px;overflow:hidden;position:relative;background:var(--surf3);}
+    .card-l-title{font-size:11px;font-weight:500;color:var(--body);padding:5px 2px 0;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:160px;}
+    .card-p img,.card-l-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+    .prog{position:absolute;bottom:0;left:0;height:3px;background:var(--red);}
+    .top10{position:absolute;bottom:-8px;left:-4px;font-size:58px;font-weight:900;font-style:italic;color:transparent;-webkit-text-stroke:2.5px rgba(255,255,255,.42);line-height:1;}
+    .page-pad{padding-bottom:100px;}
+
+    /* Filter pills */
+    .filter-pills{display:flex;gap:8px;padding:12px 0 14px;}
+    .pill{flex-shrink:0;height:28px;padding:0 14px;border-radius:14px;font-size:12px;font-weight:500;display:flex;align-items:center;white-space:nowrap;cursor:pointer;font-family:inherit;border:none;}
+    .pill.on{background:#fff;color:#000;}
+    .pill.off{background:rgba(60,60,60,.7);color:#fff;border:1px solid rgba(255,255,255,.25);}
+
+    /* typography: 13px — was 12px, indistinct from metadata text */
+    .why-expand{
+      display:inline-flex;align-items:center;gap:4px;
+      font-size:13px;font-weight:500;color:var(--dim);
+      cursor:pointer;margin-top:6px;margin-bottom:12px;
+      border:none;background:transparent;font-family:inherit;padding:0;
+      transition:color var(--t-state) var(--ease);
+    }
+    .why-expand:hover{color:var(--mid);}
+    .why-expand svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--t-state) var(--ease);}
+    .why-expand.open svg{transform:rotate(180deg);}
+    /* Expandable detail box — hidden by default */
+    .why-detail{
+      display:grid;grid-template-rows:0fr;
+      opacity:0;overflow:hidden;
+      transition:grid-template-rows .28s var(--ease),opacity .2s var(--ease);
+      margin-bottom:0;
+    }
+    /* VH-P2: consistent gap between detail box and actions */
+    .why-detail.open{grid-template-rows:1fr;opacity:1;margin-bottom:14px;}
+    /* DS-P2: Browse Similar Titles button 4px radius */
+    .btn-more{
+      width:100%;height:48px;background:transparent;
+      border:1.5px solid rgba(255,255,255,.18);border-radius:4px;
+      color:#fff;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;
+      transition:border-color var(--t-state) var(--ease),transform var(--t-micro) var(--ease);
+    }
+    .btn-more:active{transform:scale(0.97);background:rgba(255,255,255,0.04);} /* was 0.99 — imperceptible */
+    .btn-more:hover{border-color:rgba(255,255,255,.35);}
+    /* BUG-01 FIXED: restored missing .why-detail-inner selector */
+    .why-detail-inner{
+      min-height:0;
+      padding:12px 14px;
+      background:var(--surf2);border-radius:8px;
+      display:flex;flex-direction:column;gap:8px;
+    }
+    .why-detail-row{display:flex;align-items:flex-start;gap:10px;}
+    .why-detail-dot{width:4px;height:4px;border-radius:50%;background:var(--red);flex-shrink:0;margin-top:7px;}
+    .why-detail-text{font-size:12px;color:var(--mid);line-height:1.6;}
+    .why-detail-text strong{color:var(--body);font-weight:600;}
+
+    /* ══════════════════════════════════════════
+       BOTTOM SHEET — FINE-TUNE TONIGHT'S PICK
+    ══════════════════════════════════════════ */
+    .sheet-backdrop{
+      position:fixed;inset:0;z-index:300;
+      background:rgba(0,0,0,0);
+      pointer-events:none;
+      transition:background var(--t-sheet) var(--ease);
+    }
+    .sheet-backdrop.open{
+      background:rgba(0,0,0,.72);
+      pointer-events:all;
+    }
+    .bottom-sheet{
+      position:fixed;bottom:0;left:50%;
+      transform:translateX(-50%) translateY(100%);
+      width:375px;
+      background:#1C1C1C;
+      border-radius:16px 16px 0 0;
+      border-top:1px solid rgba(255,255,255,.07);
+      z-index:400;
+      transition:transform var(--t-sheet) var(--ease-enter);
+      max-height:88dvh;
+      overflow-y:auto;
+      scrollbar-width:none;
+    }
+    .bottom-sheet::-webkit-scrollbar{display:none;}
+    .bottom-sheet.open{transform:translateX(-50%) translateY(0);}
+
+    /* ── SCROLL LOCK — prevents body/app scroll while sheet is open ── */
+      body.sheet-open,
+    body.sheet-open #prototype-frame,
+    body.sheet-open #app{ overflow:hidden; }
+
+    .sheet-handle{
+      width:36px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;
+      margin:18px auto 0;
+    }
+    .sheet-head{padding:20px 22px 6px;position:relative;}
+    .sheet-title{font-size:16px;font-weight:700;color:#fff;line-height:1.3;}
+    .sheet-sub{font-size:13px;color:var(--mid);margin-top:4px;line-height:1.5;} /* contrast fix: #AAAAAA on #1C1C1C = 5.34:1 ✅ */
+
+    /* Preference group */
+    .pref-group{padding:20px 22px 0;}
+    .pref-label{font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.9px;margin-bottom:12px;}
+    .pref-options{display:flex;gap:9px;flex-wrap:wrap;}
+
+    /* Segment pill — tap to select */
+    /* touch: increased from 34→40px */
+    .seg{
+      height:40px;padding:0 14px;border-radius:20px;
+      font-size:13px;font-weight:500;color:var(--body);
+      background:var(--surf3);border:1.5px solid transparent;
+      cursor:pointer;white-space:nowrap;
+      transition:background var(--t-state) var(--ease),
+                 border-color var(--t-state) var(--ease),
+                 color var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+      display:flex;align-items:center;gap:5px;
+    }
+    .seg:active{
+      transform:scale(0.95);
+      background:rgba(229,9,20,.08); /* instant tint on press — no desync */
+      transition:background 120ms var(--ease), transform var(--t-micro) var(--ease);
+    }
+    .seg.sel{
+      background:rgba(229,9,20,.12);
+      border-color:var(--red);color:#fff;
+    }
+    .seg-icon{font-size:14px;line-height:1;}
+
+    /* Divider */
+    .pref-divider{height:1px;background:var(--border);margin:20px 22px 0;}
+
+    /* Sheet CTAs */
+    .sheet-ctas{padding:24px 22px 40px;display:flex;flex-direction:column;gap:12px;}
+    /* CSS-02: .btn-find and .btn-skip orphaned rules removed — sheet uses .btn-conv-find */
+
+    /* ══════════════════════════════════════
+       LOADING SCREEN
+    ══════════════════════════════════════ */
+    #s-loading{align-items:center;justify-content:center;gap:24px;min-height:812px;}
+    .load-logo{font-size:32px;font-weight:900;color:var(--red);}
+    .load-label{font-size:14px;color:var(--mid);} /* contrast fix: #AAAAAA on #141414 = 5.34:1 ✅ */
+    .load-dots{display:flex;gap:7px;align-items:center;}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.2s var(--ease) infinite;}
+    .dot:nth-child(2){animation-delay:.2s;}  /* was .15s — more deliberate wave */
+    .dot:nth-child(3){animation-delay:.4s;}  /* was .3s */
+    @keyframes pulse{0%,80%,100%{transform:scale(.6);opacity:.4;}40%{transform:scale(1);opacity:1;}}
+    .load-bar{width:200px;height:2px;background:var(--border);border-radius:1px;overflow:hidden;}
+    /* TECH-03: animation driven by class, not always-on — resets on re-entry */
+    .load-fill{height:100%;background:var(--red);border-radius:1px;width:0%;}
+    .load-fill.running{animation:scan 1.8s var(--ease) forwards;}
+    @keyframes scan{0%{width:0%;}60%{width:75%;}100%{width:100%;}}
+
+    /* ══════════════════════════════════════
+       RESULTS SCREEN
+       Hero card + 2 secondaries (Hick's Law)
+    ══════════════════════════════════════ */
+    #s-results{overflow-y:auto;height:812px;}
+
+    .res-header{padding:16px 16px 20px;}
+    /* eyebrow: 600 weight for uppercase at small size — optically correct */
+    .res-eyebrow{font-size:12px;font-weight:600;color:var(--dim);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;}
+    .res-title{font-size:21px;font-weight:800;color:#fff;line-height:1.25;margin-bottom:3px;}
+    /* P0: contrast fix — #AAAAAA on #141414 = 5.34:1, passes AA */
+    .res-sub{font-size:13px;color:var(--mid);line-height:1.5;}
+
+    /* Intent tags */
+    .intent-strip{
+      margin:0 16px 20px;padding:13px 16px;
+      background:var(--surf2);border-radius:10px;
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    }
+    /* VH-01: intent-lbl contrast fix — removed "Tonight" label entirely.
+       Tags communicate full context. Eliminates #444 contrast failure. */
+    .intent-lbl{display:none;}
+    .intent-tags{display:flex;gap:6px;flex-wrap:wrap;}
+    .itag{height:22px;padding:0 10px;background:var(--surf3);border-radius:11px;font-size:11px;font-weight:500;color:var(--body);display:flex;align-items:center;gap:4px;}
+
+    /* ── HERO RECOMMENDATION ── */
+    /* Larger, visually dominant — primary pick */
+    .hero-rec{
+      margin:0 16px 20px;background:var(--surf);border-radius:12px;overflow:hidden;
+      border:1px solid rgba(229,9,20,.2);
+      box-shadow:0 0 0 1px rgba(229,9,20,.08);
+      opacity:0;transform:translateY(14px);
+      animation:up var(--t-reveal) var(--ease-enter) 80ms forwards;
+    }
+    .hero-rec-poster{
+      width:100%;height:200px;position:relative;overflow:hidden;
+      background:var(--surf3);
+    }
+    .hero-rec-poster::after{
+      content:'';position:absolute;bottom:0;left:0;right:0;height:80px;
+      background:linear-gradient(to top,var(--surf) 0%,transparent 100%);
+    }
+    /* VH-01 FIXED: portrait crop — show top portion of poster (faces/key art) */
+    .hero-poster-img{
+      width:100%;height:100%;
+      object-fit:cover;
+      object-position:center 15%;
+      display:block;
+    }
+    /* keep emoji fallback hidden once image loads */
+    .hero-poster-emoji{display:none;}
+    /* hero-rec-body: top spacing handled by title, badge sits below with small gap */
+    .hero-rec-body{padding:16px 16px 0;}
+    .hero-rec-badge-wrap{padding:6px 0 8px;}
+    /* P1: badge — no emoji, text-only, full red border to fix washed-out opacity issue */
+    .primary-badge{
+      display:inline-flex;align-items:center;
+      height:20px;padding:0 8px;border-radius:4px;
+      background:transparent;border:1px solid var(--red);
+      font-size:10px;font-weight:700;color:var(--red);
+      margin-bottom:8px;letter-spacing:.6px;text-transform:uppercase;
+    }
+    .hero-title{font-size:19px;font-weight:800;color:#fff;line-height:1.2;margin-bottom:8px;}
+    .hero-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+    .mp{height:18px;padding:0 7px;border-radius:4px;font-size:10px;font-weight:600;display:flex;align-items:center;}
+    .mp-r{background:var(--red);color:#fff;}
+    .mp-t{background:var(--border);color:var(--mid);}
+    .mp-g{background:var(--border);color:var(--mid);}
+    /* P1: hero-match removed as standalone — now folded into hero-why prose */
+    /* P1: hero-why bumped to var(--body) = #CCCCCC for appropriate weight */
+    .hero-why{
+      font-size:13px;color:var(--body);line-height:1.6;margin-bottom:16px;
+    }
+    .hero-why strong{color:#fff;font-weight:700;}
+
+    /* Inline style replacements */
+    .conv-sheet-body{padding:24px 22px 0;}
+    .home-filter-wrap{padding:0 16px;}
+    .start-over-wrap{padding:0 16px 28px;text-align:center;}
+    /* DOM-01 fixed: was inline style with broken var() reference on onmouseenter */
+    .start-over-btn{
+      background:none;border:none;
+      color:var(--dim);font-size:13px;font-weight:500;
+      font-family:inherit;cursor:pointer;padding:8px 0;
+      transition:color var(--t-state) var(--ease);
+    }
+    .start-over-btn:hover{color:var(--mid);}
+    .start-over-btn:active{color:#fff;}
+    .alts-list{display:flex;flex-direction:column;}
+    .hero-actions{display:flex;gap:10px;padding-bottom:20px;padding-top:4px;}
+    /* P1: primary Watch Now CTA — 4px border-radius, matches Netflix system */
+    .btn-hero-watch{
+      flex:1;height:42px;background:var(--red);color:#fff;
+      font-size:14px;font-weight:700;border-radius:4px;border:none;font-family:inherit;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:6px;
+      transition:transform var(--t-micro) var(--ease),box-shadow var(--t-state) var(--ease);
+    }
+    .btn-hero-watch:active{transform:scale(0.98);}
+    .btn-hero-watch:hover{box-shadow:0 4px 16px rgba(229,9,20,.4);}
+    .btn-hero-watch svg{width:12px;height:12px;fill:#fff;}
+    /* P1: Save button — 4px radius, touch target 44px */
+    .btn-hero-save{
+      width:44px;height:42px;background:var(--border);border-radius:4px;border:none;
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-hero-save:active{transform:scale(0.92);}
+    .btn-hero-save svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    /* NFI: interactive element needs 4.5:1 — use var(--mid) */
+    .btn-hero-nfi{
+      height:42px;padding:0 12px;background:transparent;
+      border:1px solid var(--border);border-radius:4px;
+      color:var(--mid);font-size:12px;font-weight:500;font-family:inherit;cursor:pointer;
+      white-space:nowrap;
+      transition:border-color var(--t-state) var(--ease),color var(--t-state) var(--ease),transform var(--t-micro) var(--ease);
+    }
+    .btn-hero-nfi:active{transform:scale(0.97);}
+    .btn-hero-nfi:hover{border-color:#555;color:#ccc;}
+    /* State: swap slots exhausted — replaces inline opacity/cursor/borderColor mutations */
+    .btn-hero-nfi.is-exhausted{
+      opacity:0.35;
+      cursor:default;
+      border-color:transparent;
+      pointer-events:none;
+    }
+
+    /* P2: chips-wrap uses grid-rows instead of max-height — avoids Android jank */
+    .chips-wrap{
+      display:grid;grid-template-rows:0fr;
+      opacity:0;overflow:hidden;
+      transition:grid-template-rows .32s var(--ease),opacity .22s var(--ease);
+      margin:0 16px 6px;
+    }
+    .chips-wrap.open{grid-template-rows:1fr;opacity:1;}
+    .chips-inner{min-height:0;display:flex;gap:8px;flex-wrap:wrap;padding-bottom:16px;}
+    /* touch: increased from 30→36px */
+    .chip{
+      height:36px;padding:0 12px;border-radius:18px;
+      font-size:12px;font-weight:500;
+      border:1px solid #3A3A3A;background:var(--surf);color:var(--body);
+      cursor:pointer;display:flex;align-items:center;gap:4px;
+      transition:border-color var(--t-state) var(--ease),
+                 background var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+    }
+    /* IxD-P2: chip active tint — same 120ms fix as segment pills */
+    .chip:active{transform:scale(0.94);background:rgba(229,9,20,.06);transition:background 120ms var(--ease),transform var(--t-micro) var(--ease);}
+    .chip.on{background:rgba(229,9,20,.12);border-color:var(--red);color:#fff;}
+    /* State: chip tapped when swaps are exhausted — brief opacity flash feedback */
+    .chip.is-flashing{opacity:0.4;transition:opacity 120ms var(--ease);}
+
+    /* P2: alts-label matches homepage row-label style — 15px white semibold */
+    .alts-label{
+      font-size:15px;font-weight:600;color:#fff;
+      padding:0 16px 12px;margin-top:8px;
+    }
+    /* ARCH-01: stagger delay applied via inline style, not nth-child, to survive component wrapping */
+    .alt-card{
+      margin:0 16px 14px;background:var(--surf);
+      border-radius:10px;overflow:hidden;border:1px solid var(--border);
+      display:flex;flex-direction:column;
+      opacity:0;transform:translateY(12px);
+      animation:up var(--t-reveal) var(--ease-enter) var(--d,200ms) forwards;
+    }
+    .alt-card-content{display:flex;flex:1;}
+    .alt-poster{width:80px;flex-shrink:0;}
+    .alt-poster-img{width:80px;height:120px;display:block;object-fit:cover;background:var(--surf3);}
+    .ap1,.ap2{background:var(--surf3);}
+    .alt-poster-emoji{display:none;}
+    .alt-body{flex:1;padding:14px 14px 12px;display:flex;flex-direction:column;gap:5px;}
+    .alt-title{font-size:14px;font-weight:700;color:#fff;line-height:1.2;}
+    .alt-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+    /* alt-match removed — no algorithmic confidence numbers per Principle 5 */
+    .alt-match{display:none;}
+    /* typography: 12px minimum for sentence-length text (was 11px — below readable floor) */
+    .alt-why{font-size:12px;color:var(--mid);line-height:1.5;margin-top:2px;flex:1;}
+    .alt-why strong{color:var(--body);font-weight:600;}
+    /* alt-actions: full width row pinned to card bottom — ensures Watch button aligns across all cards */
+    .alt-actions{
+      display:flex;gap:8px;
+      padding:0 14px 14px;
+      margin-left:80px; /* align with text body, past the poster */
+    }
+    /* touch: increased from 34→40px height */
+    .btn-alt-watch{
+      flex:1;height:40px;padding:0 16px;background:var(--red);color:#fff;
+      font-size:13px;font-weight:700;border-radius:4px;border:none;font-family:inherit;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:5px;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-alt-watch:active{transform:scale(0.97);}
+    .btn-alt-save{
+      width:44px;height:40px;background:var(--border);border-radius:4px;border:none;
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-alt-save:active{transform:scale(0.9);}
+    .btn-alt-save svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+    .show-more{padding:8px 16px 28px;}
+    /* btn-more defined above with 4px radius — DS-P2 */
+
+    /* DS-02: results nav — was inline style, now class-based */
+    .res-nav{padding:16px 16px 0;display:flex;align-items:center;justify-content:space-between;}
+    .res-nav-left{display:flex;align-items:center;gap:14px;}
+    .res-nav-logo{font-size:22px;font-weight:900;color:var(--red);}
+    /* DS-02: browse nav */
+    .browse-nav{padding:16px 16px 0;display:flex;align-items:center;gap:12px;}
+    #s-browse{overflow-y:auto;height:812px;}
+    .browse-header{padding:16px 16px 24px;}
+    .browse-eyebrow{font-size:12px;font-weight:500;color:var(--dim);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;}
+    .browse-title{font-size:20px;font-weight:800;color:#fff;margin-bottom:4px;}
+    .browse-sub{font-size:13px;color:var(--mid);}
+    .browse-n-logo{font-size:22px;font-weight:900;color:var(--red);}
+    .browse-grid{
+      display:grid;grid-template-columns:1fr 1fr 1fr;
+      gap:8px;padding:0 16px 28px;
+    }
+    .browse-card{
+      border-radius:6px;overflow:hidden;
+      position:relative;cursor:pointer;
+      background:var(--surf3);
+      aspect-ratio:2/3;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .browse-card:active{transform:scale(0.95);}
+    .browse-card img{width:100%;height:100%;object-fit:cover;display:block;}
+    .browse-card-title{
+      position:absolute;bottom:0;left:0;right:0;
+      padding:24px 6px 6px;
+      background:linear-gradient(to top,rgba(0,0,0,.9) 0%,transparent 100%);
+      font-size:10px;font-weight:600;color:#fff;
+      line-height:1.3;
+    }
+    /* browse-match removed — no algorithmic confidence numbers per Principle 5 */
+    .browse-match{display:none;}
+
+    /* ══════════════════════════════════════
+       MOVIE DETAIL SCREEN
+    ══════════════════════════════════════ */
+    #s-detail{overflow-y:auto;height:812px;}
+    .detail-hero{position:relative;width:375px;height:220px;overflow:hidden;}
+    .dh-bg{width:100%;height:100%;background:#0a0a0a;}
+    .dh-bg::before{display:none;} /* overlay handled by .dh-bg-img::before */
+    .dh-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:72px;opacity:.45;}
+    .dh-fade{position:absolute;bottom:0;left:0;right:0;height:100px;background:linear-gradient(to top,var(--bg) 0%,transparent 100%);}
+    .dh-nav{position:absolute;top:16px;left:0;right:0;display:flex;justify-content:space-between;padding:0 16px;z-index:5;}
+    /* touch target: icon-btn extended to 44×44 with padding */
+    .icon-btn{
+      width:36px;height:36px;background:rgba(20,20,20,0.72);border-radius:50%;
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      padding:4px;margin:-4px;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .icon-btn:active{transform:scale(0.9);}
+    .icon-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    .d-title-block{padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px;}
+    .d-title{font-size:24px;font-weight:800;color:#fff;line-height:1.2;}
+    .d-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  /* remove d-match — no algorithmic confidence numbers per design principles */
+    .d-match{display:none;}
+    .d-year,.d-rt{font-size:13px;color:var(--mid);}
+    .d-badge{height:18px;padding:0 6px;border:1px solid var(--mid);border-radius:3px;font-size:11px;color:var(--mid);display:flex;align-items:center;}
+    .d-actions{padding:0 16px 18px;display:flex;flex-direction:column;gap:10px;}
+    .btn-d-play{
+      width:100%;height:44px;background:#fff;color:#000;font-size:15px;font-weight:700;
+      border-radius:4px;border:none;font-family:inherit;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      transition:transform var(--t-micro) var(--ease);
+    }
+    .btn-d-play:active{transform:scale(0.97);} /* was 0.99 — imperceptible, now matches primary CTA standard */
+    .btn-d-play svg{width:15px;height:15px;fill:#000;}
+    .d-synopsis{padding:0 16px 20px;font-size:14px;color:var(--body);line-height:1.7;}
+
+    /* sheet-close: visually 28px but padding extends hit target to 44×44 */
+    .sheet-close{
+      position:absolute;top:12px;right:16px;
+      width:28px;height:28px;
+      background:rgba(255,255,255,0.08);border-radius:50%;border:none;
+      display:flex;align-items:center;justify-content:center;cursor:pointer;
+      padding:8px;margin:-8px;
+      transition:background var(--t-micro) var(--ease);
+    }
+    .sheet-close:active{background:rgba(255,255,255,0.16);}
+    .sheet-close svg{width:12px;height:12px;fill:none;stroke:var(--mid);stroke-width:2.5;stroke-linecap:round;}
+
+    /* ══════════════════════════════════════════════
+       POINT 8: POST-WATCH FEEDBACK — learning loop
+       Appears after user taps Play, non-intrusive
+       Bottom sheet overlay over detail screen
+       One tap required. Never mandatory.
+    ══════════════════════════════════════════════ */
+    .feedback-overlay{
+      position:absolute;bottom:0;left:0;width:375px;
+      z-index:500;
+      transform:translateY(100%);
+      transition:transform 300ms var(--ease);
+    }
+    .feedback-overlay.open{transform:translateY(0);}
+
+    .feedback-sheet{
+      background:rgba(10,10,10,0.97);
+      border-top:1px solid rgba(255,255,255,.08);
+      border-radius:16px 16px 0 0;
+      padding:22px 22px 44px;
+      display:flex;flex-direction:column;gap:16px;
+    }
+    .feedback-handle{
+      width:36px;height:4px;background:rgba(255,255,255,.2);
+      border-radius:2px;margin:0 auto 4px;
+    }
+    .feedback-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+    .feedback-copy{flex:1;}
+    .feedback-q{font-size:15px;font-weight:700;color:#fff;line-height:1.3;margin-bottom:3px;}
+    .feedback-sub{font-size:12px;color:var(--mid);line-height:1.5;} /* contrast fix ✅ */
+    .feedback-dismiss{
+      width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.08);
+      border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;
+      flex-shrink:0;
+      transition:background var(--t-micro) var(--ease);
+    }
+    .feedback-dismiss:active{background:rgba(255,255,255,.16);}
+    .feedback-dismiss svg{width:11px;height:11px;fill:none;stroke:var(--mid);stroke-width:2.5;stroke-linecap:round;}
+
+    .feedback-btns{display:flex;gap:12px;}
+    .fb-yes{
+      flex:1;height:46px;
+      background:var(--surf);
+      border:1px solid #3A3A3A;border-radius:4px;
+      color:#fff;font-size:13px;font-weight:600;
+      font-family:inherit;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:7px;
+      transition:background var(--t-state) var(--ease),
+                 border-color var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+    }
+    .fb-yes:active{transform:scale(0.97);}
+    .fb-yes:hover{background:#2A2A2A;border-color:#555;}
+    .fb-no{
+      flex:1;height:46px;
+      background:transparent;
+      border:1px solid #3A3A3A;border-radius:4px;
+      color:var(--mid);font-size:13px;font-weight:500;
+      font-family:inherit;cursor:pointer;
+      transition:color var(--t-state) var(--ease),
+                 border-color var(--t-state) var(--ease),
+                 transform var(--t-micro) var(--ease);
+    }
+    .fb-no:active{transform:scale(0.97);}
+    .fb-no:hover{color:#ccc;border-color:#555;}
+
+    .feedback-footnote{font-size:11px;color:#444;text-align:center;}
+
+    /* Confirmed state */
+    .feedback-confirmed{
+      display:none;flex-direction:column;align-items:center;gap:10px;
+      padding:24px 20px 40px;
+      background:rgba(10,10,10,0.97);
+      border-top:1px solid rgba(255,255,255,.08);
+      border-radius:16px 16px 0 0;
+      text-align:center;
+    }
+    .feedback-confirmed.show{display:flex;}
+    /* State: feedback ask panel hidden while confirmed panel is showing */
+    .feedback-ask.is-hidden{display:none !important;}
+    .fb-check{
+      width:48px;height:48px;border-radius:50%;
+      background:rgba(70,211,105,.1);border:1.5px solid rgba(70,211,105,.3);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .fb-check svg{width:22px;height:22px;fill:none;stroke:#46d369;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+    .fb-confirmed-title{font-size:15px;font-weight:700;color:#fff;}
+    .fb-confirmed-sub{font-size:13px;color:var(--dim);line-height:1.5;max-width:260px;}
+    .fb-dismiss-bar{width:120px;height:2px;background:var(--border);border-radius:1px;overflow:hidden;}
+    .fb-dismiss-fill{height:100%;background:rgba(255,255,255,.2);border-radius:1px;animation:scan 2.5s var(--ease) forwards;}
+    /* P0: all animations respect prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce){
+      *{
+        animation-duration:0.01ms !important;
+        animation-iteration-count:1 !important;
+        transition-duration:0.01ms !important;
+      }
+      .screen{transform:none !important;}
+      .bottom-sheet{transition:none !important;}
+      .sheet-backdrop{transition:none !important;}
+      .hero-rec,.alt-card{opacity:1;transform:none;}
+    }
+    .why-box{
+      margin:0 16px 40px;background:var(--surf2);border-radius:10px;overflow:hidden;
+    }
+    .why-box::before{content:'';display:block;height:2px;background:linear-gradient(to right,var(--red),transparent);}
+    .why-inner{padding:20px 20px 20px;display:flex;flex-direction:column;gap:14px;}
+    .why-head{display:flex;align-items:center;gap:8px;}
+    .why-head-text{font-size:13px;font-weight:700;color:#fff;}
+    .why-div{height:1px;background:var(--border);}
+    .why-rows{display:flex;flex-direction:column;gap:12px;}
+    .why-row{display:flex;align-items:flex-start;gap:12px;}
+    .why-ico{width:30px;height:30px;background:#222;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;margin-top:1px;}
+    .why-txt{flex:1;font-size:13px;color:var(--body);line-height:1.6;}
+    .why-txt strong{color:#fff;font-weight:600;}
+    .why-close{font-size:12px;color:var(--mid);line-height:1.6;border-top:1px solid #222;padding-top:14px;padding-bottom:4px;} /* contrast fix ✅ */
+
+    /* semantic heading reset — remove browser default margins/padding from h2/h3 used for AT */
+    h2,h3{margin:0;padding:0;font-size:inherit;font-weight:inherit;color:inherit;line-height:inherit;}
+
+    /* detail hero image — replaces inline style */
+    .dh-bg-img{
+      background:#141414 !important; /* dark fallback while image loads */
+      overflow:hidden;
+      width:375px;
+      height:220px;
+      position:relative;
+    }
+    /* Keep the bottom fade — it helps title block blend into background */
+    .dh-bg-img::before{
+      content:'';position:absolute;inset:0;z-index:1;
+      background:linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.1) 0%,
+        rgba(0,0,0,0.0) 30%,
+        rgba(20,20,20,0.8) 100%
+      );
+    }
+    .dh-cover-img{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      object-position:center 15%;
+      display:block;
+      opacity:0.85;
+      z-index:0;
+    }
+
+    /* back-btn as button — reset button default styles */
+    button.back-btn{
+      border:none;font-family:inherit;
+    }
+    /* feedback-footnote contrast fix: #444 fails AA → #888 on rgba(10,10,10,0.97) */
+    .feedback-footnote{font-size:11px;color:#888;text-align:center;}
   </style>
+
 </head>
 <body>
+<div id="prototype-frame">
 <div id="app">
 
-<!-- ════════════════ SCREEN 1 — TIME ════════════════ -->
-<div class="screen active" id="screen-time">
-  <div class="top-nav">
-    <div class="back-btn" onclick="goHome()"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
-    <div class="nav-title">Decision Companion</div>
+<!-- ════════════════════════════
+     SCREEN 1 — HOME + MOOD CARD
+════════════════════════════ -->
+<div class="screen active" id="s-home">
+  <div class="top-nav no-bottom-pad">
+    <div class="n-logo">N</div>
+    <div class="nav-right">
+      <div class="nav-icon" aria-label="Search" role="button" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg></div>
+      <div class="avatar">S</div>
+    </div>
   </div>
-  <div class="progress-wrap">
-    <div class="progress-label"><span>Question 1 of 3</span><span>33%</span></div>
-    <div class="progress-track"><div class="progress-fill" id="prog1" style="width:0%"></div></div>
+
+  <div class="home-filter-wrap">
+    <div class="filter-pills" role="group" aria-label="Browse filter">
+      <button class="pill on" aria-pressed="true">Home</button>
+      <button class="pill off" aria-pressed="false">TV Shows</button>
+      <button class="pill off" aria-pressed="false">Movies</button>
+      <button class="pill off" aria-pressed="false">My List</button>
+    </div>
   </div>
-  <div class="question-area">
-    <div class="question-eyebrow">Step 1</div>
-    <div class="question-title">How much time do you have?</div>
-    <div class="question-sub">We'll find something that fits your schedule.</div>
-    <div class="options" id="time-options">
-      <div class="option-btn" onclick="selectOption(this,'time')">
-        <div class="option-icon">⚡</div>
-        <div class="option-text"><div class="option-label">30 Minutes</div></div>
-        <div class="option-check"></div>
-      </div>
-      <div class="option-btn" onclick="selectOption(this,'time')">
-        <div class="option-icon">🎬</div>
-        <div class="option-text"><div class="option-label">60 Minutes</div></div>
-        <div class="option-check"></div>
-      </div>
-      <div class="option-btn" onclick="selectOption(this,'time')">
-        <div class="option-icon">🍿</div>
-        <div class="option-text"><div class="option-label">90 Minutes</div></div>
-        <div class="option-check"></div>
-      </div>
-      <div class="option-btn" onclick="selectOption(this,'time')">
-        <div class="option-icon">∞</div>
-        <div class="option-text"><div class="option-label">No Limit</div></div>
-        <div class="option-check"></div>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-bg">
+      <img class="hero-bg-img" src="https://media.themoviedb.org/t/p/w780/56v2KjBlU4XaOv9rVYEQypROD7P.jpg" alt="" aria-hidden="true" loading="eager"/>
+    </div>
+    <div class="hero-fade"></div>
+    <div class="hero-content">
+      <div class="hero-title">Stranger Things</div>
+      <div class="hero-genres">Suspenseful · Dark · Sci-Fi</div>
+      <div class="hero-btns">
+        <button class="btn-play-hero"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>Play</button>
+        <button class="btn-mylist">+ My List</button>
       </div>
     </div>
   </div>
-  <div class="cta-area">
-    <button class="btn-continue" id="cta1" disabled onclick="goTo('screen-format')">Continue →</button>
+
+  <!-- ══════════════════════════════════════════════
+       DECISION COMPANION BANNER
+       Slim, optional — native to Netflix row language.
+       Tapping opens the conversational sheet.
+       "Maybe Later" collapses it cleanly.
+  ══════════════════════════════════════════════ -->
+  <div class="companion-banner" id="companion-banner" onclick="openSheet()" role="button" tabindex="0"
+       aria-label="Not sure what to watch? Get a personalised pick."
+       onkeydown="if(event.key==='Enter'||event.key===' '){openSheet()}">
+    <div class="companion-banner-icon">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L13.9 8.1L20 6L15.4 10.6L18 17L12 13.5L6 17L8.6 10.6L4 6L10.1 8.1L12 2Z" fill="#E50914"/>
+      </svg>
+    </div>
+    <div class="companion-banner-text">
+      <div class="companion-banner-title">Not sure what to watch?</div>
+      <div class="companion-banner-sub">Answer two quick questions — we'll find your pick.</div>
+    </div>
+    <div class="companion-banner-arrow">
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+  </div>
+
+  <!-- Content rows with real poster images -->
+  <div class="content-section">
+    <div class="row-label">Continue Watching</div>
+    <div class="cards-strip">
+      <div class="card-l">
+        <div class="card-l-thumb">
+          <img src="https://media.themoviedb.org/t/p/w300/56v2KjBlU4XaOv9rVYEQypROD7P.jpg" alt="Stranger Things" loading="lazy"/>
+          <div class="prog" style="width:65%"></div>
+        </div>
+        <div class="card-l-title">Stranger Things</div>
+      </div>
+      <div class="card-l">
+        <div class="card-l-thumb">
+          <img src="https://media.themoviedb.org/t/p/w300/7HW47XbkNQ5fiwQFYGWdw9gs144.jpg" alt="Black Mirror" loading="lazy"/>
+          <div class="prog" style="width:30%"></div>
+        </div>
+        <div class="card-l-title">Black Mirror</div>
+      </div>
+      <div class="card-l">
+        <div class="card-l-thumb">
+          <img src="https://media.themoviedb.org/t/p/w300/iHSwvRVsRyxpX7FE7GbviaDvgGZ.jpg" alt="Wednesday" loading="lazy"/>
+          <div class="prog" style="width:78%"></div>
+        </div>
+        <div class="card-l-title">Wednesday</div>
+      </div>
+    </div>
+  </div>
+  <div class="content-section">
+    <div class="row-label">Top 10 in Your Country</div>
+    <div class="cards-strip">
+      <div class="card-p"><img src="https://media.themoviedb.org/t/p/w200/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg" alt="Oppenheimer" loading="lazy"/><span class="top10">1</span></div>
+      <div class="card-p"><img src="https://media.themoviedb.org/t/p/w200/qJ2tW6WMUDux911r6m7haRef0WH.jpg" alt="The Dark Knight" loading="lazy"/><span class="top10">2</span></div>
+      <div class="card-p"><img src="https://media.themoviedb.org/t/p/w200/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="Interstellar" loading="lazy"/><span class="top10">3</span></div>
+      <div class="card-p"><img src="https://media.themoviedb.org/t/p/w200/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg" alt="Parasite" loading="lazy"/><span class="top10">4</span></div>
+    </div>
+  </div>
+
+  <div class="tab-bar" role="tablist" aria-label="Main navigation">
+    <div class="tab active" role="tab" aria-label="Home" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive" role="tab" aria-label="Search" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive" role="tab" aria-label="New and Hot" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive" role="tab" aria-label="Downloads" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive" role="tab" aria-label="More" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
   </div>
 </div>
 
-<!-- ════════════════ SCREEN 2 — FORMAT ════════════════ -->
-<div class="screen" id="screen-format">
-  <div class="top-nav">
-    <div class="back-btn" onclick="goBack('screen-time')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
-    <div class="nav-title">Decision Companion</div>
-  </div>
-  <div class="progress-wrap">
-    <div class="progress-label"><span>Question 2 of 3</span><span>66%</span></div>
-    <div class="progress-track"><div class="progress-fill" id="prog2" style="width:0%"></div></div>
-  </div>
-  <div class="question-area">
-    <div class="question-eyebrow">Step 2</div>
-    <div class="question-title">Movie, Series, or Either?</div>
-    <div class="question-sub">Pick the format that fits your mood tonight.</div>
-    <div class="tile-grid">
-      <div class="tile" onclick="selectTile(this,'format')">
-        <div class="tile-check"></div>
-        <div class="tile-emoji">🎬</div>
-        <div class="tile-label">Movie</div>
-      </div>
-      <div class="tile" onclick="selectTile(this,'format')">
-        <div class="tile-check"></div>
-        <div class="tile-emoji">📺</div>
-        <div class="tile-label">Series</div>
-      </div>
-    </div>
-    <div class="tile-wide" onclick="selectTileWide(this,'format')">
-      <div class="tile-wide-emoji">🎲</div>
-      <div class="tile-wide-text"><div class="tile-wide-label">Either — Surprise Me</div></div>
-      <div class="tile-wide-check"></div>
-    </div>
-  </div>
-  <div class="cta-area">
-    <button class="btn-continue" id="cta2" disabled onclick="goTo('screen-who')">Continue →</button>
-  </div>
+<!-- ════════════════════════════
+     SCREEN 2 — LOADING
+════════════════════════════ -->
+<div class="screen" id="s-loading">
+  <div class="load-logo" aria-hidden="true">N</div>
+  <!-- A11Y: assertive live region announces loading state to screen readers immediately -->
+  <div class="load-label" role="status" aria-live="assertive">Working out what's right for tonight…</div>
+  <div class="load-dots" aria-hidden="true"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+  <div class="load-bar" aria-hidden="true"><div class="load-fill"></div></div>
 </div>
 
-<!-- ════════════════ SCREEN 3 — WHO ════════════════ -->
-<div class="screen" id="screen-who">
-  <div class="top-nav">
-    <div class="back-btn" onclick="goBack('screen-format')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
-    <div class="nav-title">Decision Companion</div>
-  </div>
-  <div class="progress-wrap">
-    <div class="progress-label"><span>Question 3 of 3</span><span>100%</span></div>
-    <div class="progress-track"><div class="progress-fill" id="prog3" style="width:0%"></div></div>
-  </div>
-  <div class="question-area">
-    <div class="question-eyebrow">Step 3</div>
-    <div class="question-title">Who are you watching with?</div>
-    <div class="question-sub">We'll tailor the picks to your audience.</div>
-    <div class="vibe-grid">
-      <div class="vibe-card" onclick="selectVibe(this)"><div class="vibe-check"></div><div class="vibe-big-emoji">🧍</div><div class="vibe-name">Alone</div></div>
-      <div class="vibe-card" onclick="selectVibe(this)"><div class="vibe-check"></div><div class="vibe-big-emoji">💑</div><div class="vibe-name">With Partner</div></div>
-      <div class="vibe-card" onclick="selectVibe(this)"><div class="vibe-check"></div><div class="vibe-big-emoji">👨‍👩‍👧</div><div class="vibe-name">Family</div></div>
-      <div class="vibe-card" onclick="selectVibe(this)"><div class="vibe-check"></div><div class="vibe-big-emoji">🎉</div><div class="vibe-name">Friends</div></div>
+<!-- ════════════════════════════
+     SCREEN 3 — RESULTS
+     1 hero + 2 secondaries (Hick's Law)
+════════════════════════════ -->
+<div class="screen" id="s-results">
+  <!-- Results top nav: back arrow + N logo + avatar -->
+  <div class="res-nav">
+    <div class="res-nav-left">
+      <!-- UX-02: back arrow navigates home WITHOUT resetting; reset is only via "Try a different mood" -->
+      <button class="back-btn" onclick="goTo('s-home','back')" aria-label="Back to home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="res-nav-logo">N</div>
     </div>
-    <div class="selected-summary" id="who-summary">
-      <div class="summary-dot"></div>
-      <div class="summary-text" id="summary-text">Your selections so far</div>
-    </div>
+    <div class="avatar">S</div>
   </div>
-  <div class="cta-area">
-    <button class="btn-continue" id="cta3" disabled onclick="startLoading()">Find My Picks →</button>
-  </div>
-</div>
 
-<!-- ════════════════ SCREEN 4 — LOADING ════════════════ -->
-<div class="screen" id="screen-loading">
-  <div class="loading-logo">N</div>
-  <div class="loading-label">Finding your perfect match…</div>
-  <div class="loading-dots">
-    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+  <div class="res-header" aria-live="polite" aria-atomic="true">
+    <div class="res-eyebrow">Tonight's Pick</div>
+    <h2 class="res-title">We think you'll enjoy this tonight.</h2>
+    <!-- res-sub removed: intent strip below carries the contextual detail — redundant copy eliminated -->
   </div>
-  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
-</div>
 
-<!-- ════════════════ SCREEN 5 — RESULTS ════════════════ -->
-<div class="screen" id="screen-results">
-  <div style="padding:16px 16px 0;display:flex;align-items:center;justify-content:space-between;">
-    <div style="font-size:22px;font-weight:900;color:var(--red);">N</div>
-    <div style="width:32px;height:32px;border-radius:4px;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">S</div>
-  </div>
-  <div class="results-header" style="padding-top:12px;">
-    <div class="results-eyebrow">Picks for you</div>
-    <div class="results-title">Here's what we found</div>
-    <div class="results-sub">3 matches based on tonight's preferences.</div>
-  </div>
+  <!-- Intent strip: only shows what was actually asked in the conversation -->
   <div class="intent-strip">
-    <div class="intent-label">Tonight</div>
+    <div class="intent-lbl">Tonight</div>
     <div class="intent-tags">
-      <div class="intent-tag">🌙 Relax After Work</div>
-      <div class="intent-tag">⏱ ~90 min</div>
-      <div class="intent-tag">🧍 Alone</div>
-      <div class="intent-tag">🎬 Movie</div>
+      <div class="itag" id="itag-mood"><span aria-hidden="true">😌</span> Unwind tonight</div>
+      <div class="itag" id="itag-explore"><span aria-hidden="true">🎯</span> Familiar ground</div>
     </div>
   </div>
 
-  <!-- Chips — hidden, reveal after first "Not Feeling It" tap -->
-  <div class="refine-section chips-hidden" id="chips-section">
-    <div class="refine-label">Refine this pick</div>
-    <div class="chips-strip">
-      <div class="chip" onclick="selectChip(this)"><span>💥</span> More Action</div>
-      <div class="chip" onclick="selectChip(this)"><span>😂</span> Funnier</div>
-      <div class="chip" onclick="selectChip(this)"><span>😌</span> Less Intense</div>
-      <div class="chip" onclick="selectChip(this)"><span>💔</span> More Emotional</div>
-      <div class="chip" onclick="selectChip(this)"><span>👨‍👩‍👧</span> Family Friendly</div>
-      <div class="chip" onclick="selectChip(this)"><span>🎲</span> Surprise Me</div>
+  <!-- ── HERO RECOMMENDATION ── -->
+  <div class="hero-rec" id="hero-card">
+    <div class="hero-rec-poster">
+      <img id="hero-poster-img" class="hero-poster-img" src="https://media.themoviedb.org/t/p/w780/fchV38oThNUvxmqeAC2gUVOoK34.jpg" alt="Shutter Island" loading="lazy"/>
+    </div>
+    <div class="hero-rec-body">
+      <!-- visual hierarchy fix: title first (dominant), badge below (supporting label) -->
+      <h3 class="hero-title" id="hero-title">Shutter Island</h3>
+      <div class="hero-rec-badge-wrap">
+        <div class="primary-badge">TONIGHT'S PICK</div>
+      </div>
+      <div class="hero-meta">
+        <span class="mp mp-r">16+</span>
+        <span class="mp mp-t">2h 18m</span>
+        <span class="mp mp-g">Thriller</span>
+      </div>
+      <!-- Point 6+7: concise emotional primary line. Technical details only on expand. -->
+      <div class="hero-why" id="hero-why" aria-live="polite">
+        Perfect for winding down tonight. We think you'll genuinely enjoy this one.
+      </div>
+      <!-- Progressive Disclosure: expand for trust-building context -->
+      <button class="why-expand" id="why-expand-btn" onclick="toggleWhyExpand()" aria-expanded="false" aria-controls="why-detail-box">
+        Why we picked this for you
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="why-detail" id="why-detail-box" role="region" aria-label="Why we picked this">
+        <div class="why-detail-inner">
+          <div class="why-detail-row">
+            <div class="why-detail-dot"></div>
+            <div class="why-detail-text">You told us you want to <strong>unwind tonight</strong> — this one pulls you in without demanding too much.</div>
+          </div>
+          <div class="why-detail-row">
+            <div class="why-detail-dot"></div>
+            <div class="why-detail-text">It's close to the <strong>psychological thrillers</strong> you keep coming back to.</div>
+          </div>
+          <div class="why-detail-row">
+            <div class="why-detail-dot"></div>
+            <div class="why-detail-text">Others who unwind with this kind of film <strong>almost always finish it</strong> in one sitting.</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <!-- P1: Watch Now uses 4px radius (done in CSS) -->
+        <button class="btn-hero-watch" onclick="openDetail()"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>Watch Now</button>
+        <!-- P1: aria-label on icon-only save button -->
+        <button class="btn-hero-save" aria-label="Save to My List"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+        <!-- P2: swap exhaustion handled in JS — button disables after 2 swaps -->
+        <button class="btn-hero-nfi" id="nfi-btn" onclick="swapHero()">Not Feeling It</button>
+      </div>
     </div>
   </div>
 
-  <!-- CARD 1 -->
-  <div class="rec-card" id="card1" style="position:relative;">
-    <div class="rec-card-top">
-      <div class="poster"><div class="poster-img p1"><div class="poster-emoji">🔮</div></div></div>
-      <div class="rec-meta-col">
-        <div class="rec-title">Shutter Island</div>
-        <div class="meta-pills"><span class="meta-pill mp-r">16+</span><span class="meta-pill mp-t">2h 18m</span><span class="meta-pill mp-g">Thriller</span></div>
-        <div class="rec-match">97% Match</div>
-        <div class="rec-synopsis">A US Marshal investigates a disappearance on a remote island for the criminally insane.</div>
-      </div>
-    </div>
-    <div class="rec-why">
-      <div class="rec-why-label">Recommended because</div>
-      <div class="rec-why-reasons">
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You wanted to <strong>relax tonight</strong> with something gripping.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You have <strong>around 90 minutes</strong> — fits a feature film.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You frequently enjoy <strong>psychological thrillers</strong>.</div></div>
-      </div>
-    </div>
-    <div class="rec-actions">
-      <button class="btn-watch" onclick="openDetail()">▶ Watch Now</button>
-      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="btn-not-feeling" onclick="swapCard()">Not Feeling It</button>
+  <!-- Refine chips — hidden until NFI tap -->
+  <div class="chips-wrap" id="chips-wrap">
+    <div class="chips-inner">
+      <div class="chip" onclick="pickChip(this)">💥 More Action</div>
+      <div class="chip" onclick="pickChip(this)">😂 Funnier</div>
+      <div class="chip" onclick="pickChip(this)">😌 Less Intense</div>
+      <div class="chip" onclick="pickChip(this)">💔 More Emotional</div>
+      <div class="chip" onclick="pickChip(this)">👨‍👩‍👧 Family Friendly</div>
+      <div class="chip" onclick="pickChip(this)">🎲 Surprise Me</div>
     </div>
   </div>
 
-  <!-- CARD 2 -->
-  <div class="rec-card">
-    <div class="rec-card-top">
-      <div class="poster"><div class="poster-img p2"><div class="poster-emoji">🌲</div></div></div>
-      <div class="rec-meta-col">
-        <div class="rec-title">Bird Box</div>
-        <div class="meta-pills"><span class="meta-pill mp-r">15+</span><span class="meta-pill mp-t">2h 4m</span><span class="meta-pill mp-g">Horror</span></div>
-        <div class="rec-match">94% Match</div>
-        <div class="rec-synopsis">A mother must navigate blindfolded to survive unseen creatures that drive people to madness.</div>
+  <!-- ── ALTERNATIVE RECOMMENDATIONS ── -->
+  <div class="alts-label">Also worth watching</div>
+  <div class="alts-list">
+    <!-- ARCH-01: stagger via inline --d so nth-child context doesn't matter in component trees -->
+    <div class="alt-card" style="--d:220ms">
+      <div class="alt-card-content">
+        <div class="alt-poster">
+          <img class="alt-poster-img ap1" src="https://media.themoviedb.org/t/p/w200/rGfGfgL2pEPCfhIvqHXieXFn7gp.jpg" alt="Bird Box" loading="lazy"/>
+        </div>
+        <div class="alt-body">
+          <div class="alt-title">Bird Box</div>
+          <div class="alt-meta">
+            <span class="mp mp-r">15+</span>
+            <span class="mp mp-t">2h 4m</span>
+            <span class="mp mp-g">Horror</span>
+          </div>
+          <div class="alt-why">Good for a quiet solo night — suspenseful without being overwhelming.</div>
+        </div>
+      </div>
+      <div class="alt-actions">
+        <button class="btn-alt-watch" onclick="openDetail('Bird Box')">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
+          Watch
+        </button>
+        <button class="btn-alt-save" aria-label="Save to My List"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
       </div>
     </div>
-    <div class="rec-why">
-      <div class="rec-why-label">Recommended because</div>
-      <div class="rec-why-reasons">
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You're watching <strong>alone tonight</strong> — suspenseful solo watches land well.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">Runtime fits your <strong>~90 minute</strong> window.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You've enjoyed similar <strong>Netflix originals</strong> before.</div></div>
+
+    <div class="alt-card" style="--d:300ms">
+      <div class="alt-card-content">
+        <div class="alt-poster">
+          <img class="alt-poster-img ap2" src="https://media.themoviedb.org/t/p/w200/pThyQovXQrw2m0s9x82twj48Jq4.jpg" alt="Knives Out" loading="lazy"/>
+        </div>
+        <div class="alt-body">
+          <div class="alt-title">Knives Out</div>
+          <div class="alt-meta">
+            <span class="mp mp-r">13+</span>
+            <span class="mp mp-t">2h 10m</span>
+            <span class="mp mp-g">Mystery</span>
+          </div>
+          <div class="alt-why">Witty and satisfying — something you'll still be thinking about tomorrow.</div>
+        </div>
       </div>
-    </div>
-    <div class="rec-actions">
-      <button class="btn-watch" onclick="openDetail()">▶ Watch Now</button>
-      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="btn-not-feeling">Not Feeling It</button>
+      <div class="alt-actions">
+        <button class="btn-alt-watch" onclick="openDetail('Knives Out')">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
+          Watch
+        </button>
+        <button class="btn-alt-save" aria-label="Save to My List"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
+      </div>
     </div>
   </div>
 
-  <!-- CARD 3 -->
-  <div class="rec-card">
-    <div class="rec-card-top">
-      <div class="poster"><div class="poster-img p3"><div class="poster-emoji">🕵️</div></div></div>
-      <div class="rec-meta-col">
-        <div class="rec-title">Knives Out</div>
-        <div class="meta-pills"><span class="meta-pill mp-r">13+</span><span class="meta-pill mp-t">2h 10m</span><span class="meta-pill mp-g">Mystery</span></div>
-        <div class="rec-match">91% Match</div>
-        <div class="rec-synopsis">A brilliant detective investigates the death of a patriarch in a sharp, witty whodunit.</div>
-      </div>
-    </div>
-    <div class="rec-why">
-      <div class="rec-why-label">Recommended because</div>
-      <div class="rec-why-reasons">
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">Mystery films match a <strong>relaxed evening</strong> mood well.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">You've rated similar <strong>ensemble mysteries</strong> highly.</div></div>
-        <div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">Slightly over your window — but <strong>hard to put down</strong>.</div></div>
-      </div>
-    </div>
-    <div class="rec-actions">
-      <button class="btn-watch" onclick="openDetail()">▶ Watch Now</button>
-      <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-      <button class="btn-not-feeling">Not Feeling It</button>
-    </div>
+  <!-- P2: Browse Similar Titles — opens browse grid screen -->
+  <div class="show-more">
+    <button class="btn-more" onclick="openBrowse()">Browse Similar Titles →</button>
   </div>
 
-  <div class="show-more-wrap">
-    <button class="btn-show-more">Show Me Three More</button>
+  <!-- Start Over -->
+  <div class="start-over-wrap">
+    <button class="start-over-btn" onclick="resetFlow()">← Try a different mood</button>
   </div>
 
-  <div class="tab-bar">
-    <div class="tab active"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+  <div class="tab-bar" role="tablist" aria-label="Main navigation">
+    <div class="tab active" role="tab" aria-label="Home" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive" role="tab" aria-label="Search" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive" role="tab" aria-label="New and Hot" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive" role="tab" aria-label="Downloads" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive" role="tab" aria-label="More" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
   </div>
 </div>
 
-<!-- ════════════════ SCREEN 6 — MOVIE DETAIL ════════════════ -->
-<div class="screen" id="screen-detail">
-  <div class="hero-poster">
-    <div class="poster-bg"><div class="poster-big-emoji">🔮</div></div>
-    <div class="poster-fade"></div>
-    <div class="poster-nav">
-      <div class="icon-btn" onclick="goBack('screen-results')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
-      <div class="icon-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></div>
+<!-- ════════════════════════════
+     SCREEN 4 — MOVIE DETAIL
+════════════════════════════ -->
+<div class="screen" id="s-detail">
+  <div class="detail-hero">
+    <div class="dh-bg dh-bg-img">
+      <img src="https://media.themoviedb.org/t/p/w780/fchV38oThNUvxmqeAC2gUVOoK34.jpg" alt="Shutter Island" class="dh-cover-img"/>
+    </div>
+    <div class="dh-fade"></div>
+    <div class="dh-nav">
+      <button class="icon-btn" id="detail-back-btn" onclick="detailBack()" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <button class="icon-btn" aria-label="More options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
     </div>
   </div>
-  <div class="detail-content">
-    <div class="title-block">
-      <div class="movie-title">Shutter Island</div>
-      <div class="meta-row">
-        <span class="meta-match">97% Match</span>
-        <span class="meta-year">2010</span>
-        <span class="meta-badge">16+</span>
-        <span class="meta-runtime">2h 18m</span>
-        <span class="meta-badge">HD</span>
+  <div class="d-title-block">
+    <h2 class="d-title">Shutter Island</h2>
+    <div class="d-meta">
+      <span class="d-year">2010</span>
+      <span class="d-badge">16+</span>
+      <span class="d-rt">2h 18m</span>
+      <span class="d-badge">HD</span>
+    </div>
+  </div>
+  <div class="d-actions">
+    <button class="btn-d-play" onclick="startWatching()"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>Play</button>
+  </div>
+  <div class="d-synopsis">
+    In 1954, a US Marshal investigates the disappearance of a murderer who escaped from a hospital for the criminally insane on a remote island. As the investigation deepens, the line between reality and delusion begins to blur.
+  </div>
+  <div class="why-box">
+    <div class="why-inner">
+      <div class="why-head"><span class="why-head-text">Why we picked this for you tonight</span></div>
+      <div class="why-div"></div>
+      <div class="why-rows">
+        <!-- DS-P3: why-ico emojis — replace with Netflix icon set in production -->
+        <div class="why-row"><div class="why-ico" aria-hidden="true">🌙</div><div class="why-txt">You wanted to <strong>unwind tonight</strong> — this pulls you in without demanding too much.</div></div>
+        <div class="why-row"><div class="why-ico" aria-hidden="true">🎯</div><div class="why-txt">It's from a genre you <strong>keep coming back to</strong> — familiar enough to settle into.</div></div>
+        <div class="why-row"><div class="why-ico" aria-hidden="true">⭐</div><div class="why-txt">People who pick this on nights like yours <strong>almost always finish it</strong>.</div></div>
       </div>
+      <div class="why-close">We think you'll genuinely enjoy this one tonight.</div>
     </div>
-    <div class="action-btns">
-      <button class="btn-play"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>Play</button>
+  </div>
+  <div class="tab-bar" role="tablist" aria-label="Main navigation">
+    <div class="tab active" role="tab" aria-label="Home" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive" role="tab" aria-label="Search" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive" role="tab" aria-label="New and Hot" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive" role="tab" aria-label="Downloads" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive" role="tab" aria-label="More" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════
+     SCREEN 5 — BROWSE SIMILAR
+════════════════════════════ -->
+<div class="screen" id="s-browse">
+  <div class="browse-nav">
+    <button class="back-btn" onclick="goTo('s-results','back')" aria-label="Back to recommendations">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="browse-n-logo">N</div>
+  </div>
+
+  <div class="browse-header">
+    <div class="browse-eyebrow">More Like This</div>
+    <div class="browse-title">Similar to Tonight's Pick</div>
+    <div class="browse-sub">Psychological thrillers &amp; mysteries you'll enjoy.</div>
+  </div>
+
+  <div class="browse-grid">
+    <div class="browse-card" role="button" tabindex="0" data-title="Gone Girl" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Gone Girl">
+      <img src="https://media.themoviedb.org/t/p/w200/ts996lKsxvjkO2yiYG0ht4qAicO.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Gone Girl</div>
     </div>
-    <div class="synopsis-detail">In 1954, a US Marshal investigates the disappearance of a murderer who escaped from a hospital for the criminally insane on a remote island. As the investigation deepens, reality begins to blur.</div>
-    <div class="why-match">
-      <div class="why-match-inner">
-        <div class="why-match-title">
-          <span style="font-size:14px">✨</span>
-          <span class="why-match-title-text">Why this is today's best match</span>
-        </div>
-        <div class="why-divider"></div>
-        <div class="why-reasons">
-          <div class="why-reason"><div class="why-reason-icon">🌙</div><div class="why-reason-text">Tonight you wanted something <strong>relaxing yet engaging</strong>.</div></div>
-          <div class="why-reason"><div class="why-reason-icon">⏱</div><div class="why-reason-text">You have about <strong>90 minutes</strong> available.</div></div>
-          <div class="why-reason"><div class="why-reason-icon">🎭</div><div class="why-reason-text">You frequently enjoy <strong>psychological thrillers</strong>.</div></div>
-        </div>
-        <div class="why-match-close">This movie closely matches both your current mood and viewing preferences.</div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Inception" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Inception">
+      <img src="https://media.themoviedb.org/t/p/w200/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Inception</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Prisoners" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Prisoners">
+      <img src="https://media.themoviedb.org/t/p/w200/uhviyknTT5cEQXbn6vWIqfM4vGm.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Prisoners</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Seven" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Seven">
+      <img src="https://media.themoviedb.org/t/p/w200/191nKfP0ehp3uIvWqgPbFmI4lv9.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Seven</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Knives Out" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Knives Out">
+      <img src="https://media.themoviedb.org/t/p/w200/pThyQovXQrw2m0s9x82twj48Jq4.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Knives Out</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="The Dark Knight" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="The Dark Knight">
+      <img src="https://media.themoviedb.org/t/p/w200/qJ2tW6WMUDux911r6m7haRef0WH.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">The Dark Knight</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Interstellar" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Interstellar">
+      <img src="https://media.themoviedb.org/t/p/w200/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Interstellar</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Bird Box" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Bird Box">
+      <img src="https://media.themoviedb.org/t/p/w200/rGfGfgL2pEPCfhIvqHXieXFn7gp.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Bird Box</div>
+    </div>
+    <div class="browse-card" role="button" tabindex="0" data-title="Parasite" onclick="browseDetail(this)" onkeydown="if(event.key==='Enter'||event.key===' '){browseDetail(this)}" aria-label="Parasite">
+      <img src="https://media.themoviedb.org/t/p/w200/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg" alt="" loading="lazy"/>
+      <div class="browse-card-title">Parasite</div>
+    </div>
+  </div>
+
+  <div class="tab-bar" role="tablist" aria-label="Main navigation">
+    <div class="tab active" role="tab" aria-label="Home" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
+    <div class="tab inactive" role="tab" aria-label="Search" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
+    <div class="tab inactive" role="tab" aria-label="New and Hot" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
+    <div class="tab inactive" role="tab" aria-label="Downloads" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
+    <div class="tab inactive" role="tab" aria-label="More" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')this.click()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     POINT 8: POST-WATCH FEEDBACK OVERLAY
+     Appears ~30s after Play is tapped.
+     One tap. Never mandatory. Auto-dismisses.
+════════════════════════════════════════ -->
+<div class="feedback-overlay" id="feedback-overlay" role="dialog" aria-modal="true" aria-labelledby="feedback-q-label">
+
+  <!-- Ask state -->
+  <div class="feedback-sheet" id="feedback-ask">
+    <div class="feedback-handle" aria-hidden="true"></div>
+    <div class="feedback-header">
+      <div class="feedback-copy">
+        <div class="feedback-q" id="feedback-q-label">Did we get it right tonight?</div>
+        <div class="feedback-sub">Your answer helps us pick better for you next time.</div>
       </div>
+      <button class="feedback-dismiss" onclick="dismissFeedback()" aria-label="Dismiss">
+        <svg viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+      </button>
     </div>
+    <div class="feedback-btns">
+      <button class="fb-yes" onclick="submitFeedback('yes')">
+        <span aria-hidden="true">👍</span> This was exactly it
+      </button>
+      <button class="fb-no" onclick="submitFeedback('no')">
+        <span aria-hidden="true">👎</span> Try something different
+      </button>
+    </div>
+    <div class="feedback-footnote">One tap · Never mandatory</div>
   </div>
-  <div class="tab-bar">
-    <div class="tab active"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="tab-label">Home</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/></svg><span class="tab-label">Search</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span class="tab-label">New &amp; Hot</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="tab-label">Downloads</span></div>
-    <div class="tab inactive"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="tab-label">More</span></div>
+
+  <!-- Confirmed state — auto-dismisses after 2.5s -->
+  <div class="feedback-confirmed" id="feedback-confirmed">
+    <div class="fb-check">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="fb-confirmed-title" id="fb-confirmed-title">Good to know.</div>
+    <div class="fb-confirmed-sub" id="fb-confirmed-sub">We'll keep learning what works for you.</div>
+    <div class="fb-dismiss-bar"><div class="fb-dismiss-fill"></div></div>
   </div>
+
 </div>
 
 </div><!-- /app -->
+</div><!-- /prototype-frame -->
+
+<!-- ════════════════════════════════════════════════════
+     CONVERSATIONAL SHEET — viewport-fixed modal layer
+     Lives outside #app so it is immune to homepage scroll.
+     position:fixed ensures it always anchors to the viewport.
+════════════════════════════════════════════════════ -->
+<div class="sheet-backdrop" id="backdrop" onclick="closeSheet()"></div>
+
+<div class="bottom-sheet" id="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <button class="sheet-close" onclick="closeSheet()" aria-label="Close">
+    <svg viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+  </button>
+
+  <div class="conv-sheet-body">
+    <!-- Step indicator -->
+    <div class="conv-steps" aria-hidden="true">
+      <div class="conv-step-dot active" id="dot-1"></div>
+      <div class="conv-step-dot" id="dot-2"></div>
+    </div>
+
+    <!-- ── STEP 1: What kind of night is it? ── -->
+    <div class="conv-step active" id="conv-step-1">
+      <div class="conv-q" id="sheet-title">What kind of night is it?</div>
+      <div class="conv-sub">We'll match your mood to what you'll actually finish.</div>
+      <div class="conv-options" role="group" aria-label="What kind of night">
+        <button class="conv-opt" onclick="convPick(this,'night','relax')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">😌</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">I want to unwind</span>
+            <span class="conv-opt-hint">Something easy to sink into after a long day</span>
+          </span>
+        </button>
+        <button class="conv-opt" onclick="convPick(this,'night','thrill')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">😱</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">Keep me on the edge</span>
+            <span class="conv-opt-hint">Tension, twists — fully engaged</span>
+          </span>
+        </button>
+        <button class="conv-opt" onclick="convPick(this,'night','laugh')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">😂</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">Make me laugh</span>
+            <span class="conv-opt-hint">Light, fun, no heavy thinking required</span>
+          </span>
+        </button>
+        <button class="conv-opt" onclick="convPick(this,'night','feel')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">💔</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">I want to feel something</span>
+            <span class="conv-opt-hint">Emotional, meaningful, memorable</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: Familiar or something new? ── -->
+    <div class="conv-step" id="conv-step-2">
+      <div class="conv-q">Familiar ground or something new?</div>
+      <div class="conv-sub">Sometimes the right pick is familiar. Sometimes it's a surprise. You decide.</div>
+      <div class="conv-options" role="group" aria-label="Familiar or new">
+        <button class="conv-opt" onclick="convPick(this,'explore','familiar')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">🎯</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">Something in my comfort zone</span>
+            <span class="conv-opt-hint">Genres and styles I already love</span>
+          </span>
+        </button>
+        <button class="conv-opt" onclick="convPick(this,'explore','new')" aria-pressed="false">
+          <span class="conv-opt-icon" aria-hidden="true">🌍</span>
+          <span class="conv-opt-text">
+            <span class="conv-opt-label">Surprise me with something different</span>
+            <span class="conv-opt-hint">Push me slightly outside what I'd normally pick</span>
+          </span>
+        </button>
+      </div>
+      <!-- Find My Pick appears after step 2 answer -->
+      <button class="btn-conv-find" id="btn-conv-find" onclick="findPick()" disabled>
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+        Find My Pick for Tonight
+      </button>
+    </div>
+  </div>
+
+  <!-- Breathing room at bottom -->
+  <div style="height:48px;"></div>
+</div>
 
 <script>
-  /* ══════════════════════════════════════════════
-     MICROINTERACTION CONTROLLER
-     All 5 animation systems in one place
-  ══════════════════════════════════════════════ */
+/* ══════════════════════════════════════════
+   INTERACTION CONTROLLER — v2
+   Flow: Home → (Bottom Sheet) → Loading → Results → Detail
+   Tap count to first recommendation: 2 taps
 
-  const EASE_OUT = 'cubic-bezier(0.4,0,0.2,1)';
+   SECURITY NOTE — innerHTML usage:
+   All innerHTML assignments in this file interpolate only from
+   closed internal dictionaries (detailMovies, browseMovies, swaps,
+   nightMap, exploreMap) which contain static, developer-authored
+   strings. No user input is ever interpolated into innerHTML.
+   In production, replace with DOM API or a sanitised template engine.
+══════════════════════════════════════════ */
 
-  /* ── Screen transition ── */
-  function goTo(targetId) {
-    const current = document.querySelector('.screen.active');
-    const target  = document.getElementById(targetId);
-    if (!current || !target) return;
+const EASE = 'cubic-bezier(0.4,0,0.2,1)';
 
-    // Animate out current
-    current.style.transition = `opacity 200ms ${EASE_OUT}, transform 200ms ${EASE_OUT}`;
-    current.style.opacity = '0';
-    current.style.transform = 'translateX(-28px)';
+/* Shared timing constants — keep JS and CSS in sync */
+const LOADING_DURATION         = 1800; /* matches @keyframes scan 1.8s in CSS */
+const FEEDBACK_DISMISS_DURATION = 2600; /* matches .fb-dismiss-fill animation 2.5s */
 
+/* ── TIMER MANAGEMENT ──
+   All pending timers are stored here. cancelAllTimers() is called on every
+   screen change so no deferred callback can fire on the wrong screen.       */
+let feedbackTimer  = null;
+let _convAdvTimer  = null;  /* advanceConv delay */
+let _convPickTimer = null;  /* findPick delay */
+let _swapTimer     = null;  /* chip → swapHero delay */
+
+function _clearTimer(ref) {
+  if (ref) clearTimeout(ref);
+  return null;
+}
+function cancelAllTimers() {
+  feedbackTimer  = _clearTimer(feedbackTimer);
+  _convAdvTimer  = _clearTimer(_convAdvTimer);
+  _convPickTimer = _clearTimer(_convPickTimer);
+  _swapTimer     = _clearTimer(_swapTimer);
+}
+
+/* ── TRANSITION LOCK ──
+   _isTransitioning blocks ALL navigation entry-points.
+   setActive() is the single place that flips the active screen and
+   cancels any dangling timers so callbacks can't fire on a stale screen. */
+let _isTransitioning = false;
+
+function _lockTransition()   { _isTransitioning = true;  }
+function _unlockTransition() { _isTransitioning = false; }
+
+/* Called whenever a new screen becomes the active one.
+   Cancels all pending timers and dismisses the feedback overlay. */
+function _onScreenChange(newScreenId) {
+  cancelAllTimers();
+  /* If we're leaving the detail screen, dismiss any open feedback overlay */
+  if (newScreenId !== 's-detail') {
+    const overlay = document.getElementById('feedback-overlay');
+    if (overlay && overlay.classList.contains('open')) {
+      overlay.classList.remove('open');
+      const ask = document.getElementById('feedback-ask');
+      if (ask) ask.classList.remove('is-hidden');
+      document.getElementById('feedback-confirmed').classList.remove('show');
+    }
+  }
+}
+
+/* ── Screen Transitions ── */
+function goTo(targetId, dir = 'forward') {
+  if (_isTransitioning) return;
+  const cur = document.querySelector('.screen.active');
+  const tgt = document.getElementById(targetId);
+  if (!cur || !tgt || cur === tgt) return;
+
+  _lockTransition();
+  _onScreenChange(targetId); /* cancel timers, dismiss feedback if leaving detail */
+
+  const outX = dir === 'forward' ? '-40px' : '40px';
+  const inX  = dir === 'forward' ?  '40px' : '-40px';
+
+  cur.style.transition = `opacity 200ms ${EASE}, transform 200ms ${EASE}`;
+  cur.style.opacity    = '0';
+  cur.style.transform  = `translateX(${outX})`;
+
+  setTimeout(() => {
+    cur.classList.remove('active');
+    cur.style.cssText = '';
+    tgt.scrollTop = 0;
+    tgt.style.cssText = `display:flex;opacity:0;transform:translateX(${inX});transition:none;`;
+    tgt.offsetHeight;
+    tgt.classList.add('active');
+    tgt.style.transition = `opacity 280ms ${EASE}, transform 280ms ${EASE}`;
+    tgt.style.opacity    = '1';
+    tgt.style.transform  = 'translateX(0)';
     setTimeout(() => {
-      current.classList.remove('active');
-      current.style.cssText = '';
+      tgt.style.cssText = '';
+      document.getElementById('app').style.minHeight = tgt.scrollHeight + 'px';
+      _unlockTransition();
+    }, 300);
+  }, 190);
+}
 
-      // Reset & animate in target
-      target.style.opacity = '0';
-      target.style.transform = 'translateX(28px)';
-      target.style.transition = 'none';
-      target.style.display = 'flex';
+/* ── A11Y: tab bar SVG icons are decorative — label text provides accessible name ── */
+document.querySelectorAll('.tab svg').forEach(svg => svg.setAttribute('aria-hidden','true'));
 
-      // Trigger reflow
-      target.offsetHeight;
+/* ── A11Y: focus trap on bottom sheet dialog ── */
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    const sheet = document.getElementById('bottom-sheet');
+    if (sheet && sheet.classList.contains('open')) {
+      closeSheet();
+    }
+  }
+});
 
-      target.classList.add('active');
-      target.style.transition = `opacity 280ms ${EASE_OUT}, transform 280ms ${EASE_OUT}`;
-      target.style.opacity = '1';
-      target.style.transform = 'translateX(0)';
+/* ── UX-01: Maybe Later — collapses companion banner ── */
+function dismissMoodCard() {
+  const banner = document.getElementById('companion-banner');
+  if (banner) banner.classList.add('dismissed');
+}
 
-      // Animate progress bar after enter
-      setTimeout(() => animateProgress(targetId), 80);
+/* ══════════════════════════════════════════════
+   CONVERSATIONAL SHEET — 2-question decision flow
+   Q1: night mood → Q2: familiar vs new → results
+══════════════════════════════════════════════ */
+/* NEW-09 fixed: was const but reset via delete loop — changed to let */
+let convAnswers = {};
+let convCurrentStep = 1;
 
-      setTimeout(() => { target.style.cssText = ''; }, 300);
-    }, 180);
+function convPick(el, group, value) {
+  if (_isTransitioning) return;
+
+  el.closest('.conv-options').querySelectorAll('.conv-opt').forEach(o => {
+    o.classList.remove('sel');
+    o.setAttribute('aria-pressed','false');
+  });
+  el.classList.add('sel');
+  el.setAttribute('aria-pressed','true');
+  convAnswers[group] = value;
+
+  if (group === 'night') {
+    /* Use managed timer so it's cancelled if sheet is closed before it fires */
+    _convAdvTimer = _clearTimer(_convAdvTimer);
+    _convAdvTimer = setTimeout(() => { _convAdvTimer = null; advanceConv(2); }, 400);
+  } else if (group === 'explore') {
+    const btn = document.getElementById('btn-conv-find');
+    if (btn) btn.disabled = false;
+    _convPickTimer = _clearTimer(_convPickTimer);
+    _convPickTimer = setTimeout(() => {
+      _convPickTimer = null;
+      if (!_isTransitioning) findPick();
+    }, 500);
+  }
+}
+
+function advanceConv(step) {
+  // Update dots
+  document.getElementById('dot-1').className = step > 1 ? 'conv-step-dot done' : 'conv-step-dot active';
+  document.getElementById('dot-2').className = step === 2 ? 'conv-step-dot active' : 'conv-step-dot';
+
+  // Swap steps
+  document.querySelectorAll('.conv-step').forEach(s => s.classList.remove('active'));
+  const next = document.getElementById('conv-step-' + step);
+  if (next) {
+    next.style.opacity = '0';
+    next.style.transform = 'translateX(16px)';
+    next.classList.add('active');
+    next.offsetHeight;
+    next.style.transition = `opacity 220ms ${EASE}, transform 220ms ${EASE}`;
+    next.style.opacity = '1';
+    next.style.transform = 'translateX(0)';
+    setTimeout(() => { next.style.cssText = ''; }, 240);
+  }
+  convCurrentStep = step;
+}
+
+function resetConvSheet() {
+  // Reset answers and steps
+  convAnswers = {};
+  convCurrentStep = 1;
+  document.querySelectorAll('.conv-opt').forEach(o => {
+    o.classList.remove('sel');
+    o.setAttribute('aria-pressed','false');
+  });
+  document.querySelectorAll('.conv-step').forEach(s => s.classList.remove('active'));
+  const s1 = document.getElementById('conv-step-1');
+  if (s1) s1.classList.add('active');
+  document.getElementById('dot-1').className = 'conv-step-dot active';
+  document.getElementById('dot-2').className = 'conv-step-dot';
+  const btn = document.getElementById('btn-conv-find');
+  if (btn) btn.disabled = true;
+}
+
+/* ── A11Y: focus trap keeps keyboard users inside the sheet dialog ── */
+function trapFocus(el) {
+  const focusable = Array.from(el.querySelectorAll(
+    'button:not([disabled]),[tabindex="0"]:not([tabindex="-1"])'
+  ));
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last  = focusable[focusable.length - 1];
+  el._trapHandler = function(e) {
+    if (e.key !== 'Tab') return;
+    if (e.shiftKey) {
+      if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+    } else {
+      if (document.activeElement === last)  { e.preventDefault(); first.focus(); }
+    }
+  };
+  el.addEventListener('keydown', el._trapHandler);
+}
+function releaseTrap(el) {
+  if (el._trapHandler) {
+    el.removeEventListener('keydown', el._trapHandler);
+    delete el._trapHandler;
+  }
+}
+
+/* ── Bottom Sheet open/close ── */
+
+/* Tracks the homepage scroll position so we can restore it after sheet close */
+let _sheetScrollY = 0;
+
+function openSheet() {
+  resetConvSheet();
+
+  /* SCROLL LOCK: save current scroll position, lock the home screen */
+  const home = document.getElementById('s-home');
+  _sheetScrollY = home ? home.scrollTop : 0;
+  document.body.classList.add('sheet-open');
+
+  document.getElementById('backdrop').classList.add('open');
+  const sheet = document.getElementById('bottom-sheet');
+  sheet.classList.add('open');
+
+  /* A11Y: move focus into sheet after animation completes */
+  setTimeout(() => {
+    const firstFocusable = sheet.querySelector('button:not([disabled]),[tabindex="0"]');
+    if (firstFocusable) firstFocusable.focus();
+    trapFocus(sheet);
+  }, 310);
+}
+
+function closeSheet() {
+  /* ease-exit on close: accelerated easing — sheet exits quickly, doesn't linger */
+  const sheet = document.getElementById('bottom-sheet');
+  sheet.style.transition = `transform 240ms var(--ease-exit)`;
+  sheet.classList.remove('open');
+  setTimeout(() => { sheet.style.transition = ''; }, 250);
+  document.getElementById('backdrop').classList.remove('open');
+
+  /* SCROLL RESTORE: unlock body, restore homepage scroll position */
+  document.body.classList.remove('sheet-open');
+  const home = document.getElementById('s-home');
+  if (home) home.scrollTop = _sheetScrollY;
+
+  /* A11Y: release focus trap and return focus to trigger element */
+  releaseTrap(sheet);
+  const banner = document.getElementById('companion-banner');
+  if (banner) setTimeout(() => banner.focus(), 260);
+}
+
+/* ── Find My Pick → Loading → Results ── */
+function findPick() {
+  if (_isTransitioning) return;
+  _lockTransition();
+  _onScreenChange('s-results'); /* cancel all pending timers */
+  closeSheet();
+
+  // Item 3: update intent strip from convAnswers — only reflects what was actually asked
+  const nightMap = {
+    relax:  { icon:'😌', label:'Unwind tonight' },
+    thrill: { icon:'😱', label:'Edge of my seat' },
+    laugh:  { icon:'😂', label:'Make me laugh' },
+    feel:   { icon:'💔', label:'Feel something' }
+  };
+  const exploreMap = {
+    familiar: { icon:'🎯', label:'Familiar ground' },
+    new:      { icon:'🌍', label:'Something new' }
+  };
+  const moodTag    = document.getElementById('itag-mood');
+  const exploreTag = document.getElementById('itag-explore');
+  if (moodTag && convAnswers.night) {
+    const n = nightMap[convAnswers.night];
+    if (n) moodTag.innerHTML = `<span aria-hidden="true">${n.icon}</span> ${n.label}`;
+  }
+  if (exploreTag && convAnswers.explore) {
+    const e = exploreMap[convAnswers.explore];
+    if (e) exploreTag.innerHTML = `<span aria-hidden="true">${e.icon}</span> ${e.label}`;
   }
 
-  function goBack(targetId) {
-    const current = document.querySelector('.screen.active');
-    const target  = document.getElementById(targetId);
-    if (!current || !target) return;
+  // TECH-03: restart loading bar animation cleanly
+  const fill = document.querySelector('.load-fill');
+  if (fill) {
+    fill.classList.remove('running');
+    fill.style.width = '0%';
+    fill.offsetHeight; // reflow to reset animation
+    fill.classList.add('running');
+  }
 
-    current.style.transition = `opacity 200ms ${EASE_OUT}, transform 200ms ${EASE_OUT}`;
-    current.style.opacity = '0';
-    current.style.transform = 'translateX(28px)';
+  // Transition home → loading
+  setTimeout(() => {
+    const home    = document.getElementById('s-home');
+    const loading = document.getElementById('s-loading');
 
+    home.style.transition = `opacity 200ms ${EASE}`;
+    home.style.opacity = '0';
     setTimeout(() => {
-      current.classList.remove('active');
-      current.style.cssText = '';
-      target.style.opacity = '0';
-      target.style.transform = 'translateX(-28px)';
-      target.style.transition = 'none';
-      target.style.display = 'flex';
-      target.offsetHeight;
-      target.classList.add('active');
-      target.style.transition = `opacity 280ms ${EASE_OUT}, transform 280ms ${EASE_OUT}`;
-      target.style.opacity = '1';
-      target.style.transform = 'translateX(0)';
-      setTimeout(() => { target.style.cssText = ''; }, 300);
-    }, 180);
-  }
-
-  function goHome() { goBack('screen-time'); }
-
-  /* ── Progress bar animation ── */
-  function animateProgress(screenId) {
-    const map = {
-      'screen-time':   { id:'prog1', w:'33%' },
-      'screen-format': { id:'prog2', w:'66%' },
-      'screen-who':    { id:'prog3', w:'100%' }
-    };
-    const p = map[screenId];
-    if (!p) return;
-    const el = document.getElementById(p.id);
-    if (!el) return;
-    el.style.width = '0%';
-    el.style.transition = 'none';
-    el.offsetHeight;
-    el.style.transition = 'width 0.5s cubic-bezier(0.4,0,0.2,1)';
-    el.style.width = p.w;
-  }
-
-  // Init first progress bar
-  setTimeout(() => animateProgress('screen-time'), 200);
-
-  /* ══════════════════════════════════════
-     1. MOOD CARD SELECTION
-  ══════════════════════════════════════ */
-  function selectOption(el, group) {
-    // Deselect others in group
-    el.closest('.options').querySelectorAll('.option-btn').forEach(b => {
-      b.classList.remove('selected', 'settled');
-    });
-    el.classList.add('selected');
-
-    // Spring settle
-    setTimeout(() => el.classList.add('settled'), 300);
-
-    // Enable CTA
-    const ctaMap = { time:'cta1', format:'cta2', who:'cta3' };
-    const cta = document.getElementById(ctaMap[group]);
-    if (cta) { cta.disabled = false; cta.style.opacity = '1'; }
-  }
-
-  function selectTile(el, group) {
-    el.closest('.tile-grid').querySelectorAll('.tile').forEach(t => t.classList.remove('selected','settled'));
-    // Also deselect wide tile
-    const wide = el.closest('.question-area').querySelector('.tile-wide');
-    if (wide) wide.classList.remove('selected');
-
-    el.classList.add('selected');
-    setTimeout(() => el.classList.add('settled'), 300);
-
-    const ctaMap = { format:'cta2' };
-    const cta = document.getElementById(ctaMap[group]);
-    if (cta) { cta.disabled = false; cta.style.opacity = '1'; }
-  }
-
-  function selectTileWide(el, group) {
-    el.closest('.question-area').querySelectorAll('.tile').forEach(t => t.classList.remove('selected','settled'));
-    el.classList.add('selected');
-    const ctaMap = { format:'cta2' };
-    const cta = document.getElementById(ctaMap[group]);
-    if (cta) { cta.disabled = false; cta.style.opacity = '1'; }
-  }
-
-  function selectVibe(el) {
-    document.querySelectorAll('.vibe-card').forEach(c => c.classList.remove('selected','settled'));
-    el.classList.add('selected');
-    setTimeout(() => el.classList.add('settled'), 300);
-    const cta = document.getElementById('cta3');
-    if (cta) { cta.disabled = false; cta.style.opacity = '1'; }
-    // Show summary pill
-    const summary = document.getElementById('who-summary');
-    if (summary) summary.classList.add('visible');
-    const txt = document.getElementById('summary-text');
-    if (txt) txt.innerHTML = 'Watching <strong>' + el.querySelector('.vibe-name').textContent + '</strong> · <strong>90 min</strong> · <strong>Movie</strong>';
-  }
-
-  /* ══════════════════════════════════════
-     3. LOADING → RESULTS TRANSITION
-  ══════════════════════════════════════ */
-  function startLoading() {
-    const current = document.querySelector('.screen.active');
-    const loading = document.getElementById('screen-loading');
-    const results = document.getElementById('screen-results');
-
-    // Fade out current screen
-    current.style.transition = `opacity 200ms ${EASE_OUT}`;
-    current.style.opacity = '0';
-
-    setTimeout(() => {
-      current.classList.remove('active');
-      current.style.cssText = '';
+      home.classList.remove('active');
+      home.style.cssText = '';
+      loading.style.cssText = `display:flex;opacity:0;transform:none;transition:none;`;
+      loading.offsetHeight;
       loading.classList.add('active');
-      loading.style.display = 'flex';
+      loading.style.transition = `opacity 280ms ${EASE}`;
       loading.style.opacity = '1';
-      loading.style.transform = 'none';
+      setTimeout(() => { loading.style.cssText = ''; }, 300);
 
-      // Simulate loading 1.8s then reveal results
+      // After LOADING_DURATION scanning → reveal results
       setTimeout(() => {
-        loading.style.transition = `opacity 300ms ${EASE_OUT}`;
+        loading.style.transition = `opacity 250ms ${EASE}`;
         loading.style.opacity = '0';
         setTimeout(() => {
           loading.classList.remove('active');
           loading.style.cssText = '';
-
-          // Enter results with upward fade
-          results.style.display = 'flex';
-          results.style.opacity = '0';
-          results.style.transform = 'translateY(20px)';
-          results.style.transition = 'none';
+          const results = document.getElementById('s-results');
+          /* motion fix: scale reveal instead of translateY — "reveals" not "scrolls up" */
+          results.style.cssText = `display:flex;opacity:0;transform:scale(0.97);transition:none;`;
           results.offsetHeight;
           results.classList.add('active');
-          results.style.transition = `opacity 350ms ${EASE_OUT}, transform 350ms ${EASE_OUT}`;
+          results.style.transition = `opacity 340ms ${EASE}, transform 340ms ${EASE}`;
           results.style.opacity = '1';
-          results.style.transform = 'translateY(0)';
-          setTimeout(() => { results.style.cssText = ''; }, 400);
-        }, 260);
-      }, 1800);
-    }, 180);
-  }
-
-  /* ══════════════════════════════════════
-     4. NOT FEELING IT — CARD SWAP
-  ══════════════════════════════════════ */
-  let swapCount = 0;
-  const swapData = [
-    {
-      emoji:'🌲', title:'Bird Box', rating:'15+', time:'2h 4m', genre:'Horror', match:'94% Match',
-      synopsis:'A mother must navigate blindfolded to survive creatures that drive people to madness.',
-      why:[
-        "You're watching <strong>alone tonight</strong> — suspenseful solo watches land well.",
-        "Runtime fits your <strong>~90 minute</strong> window.",
-        "You've enjoyed similar <strong>Netflix originals</strong> before."
-      ]
-    },
-    {
-      emoji:'🏨', title:'Grand Budapest Hotel', rating:'13+', time:'1h 40m', genre:'Comedy', match:'93% Match',
-      synopsis:'A legendary concierge and his protégé are embroiled in the theft of a priceless painting.',
-      why:[
-        "You selected <strong>Funnier</strong> — this is one of Netflix's most loved comedies.",
-        "At 1h 40m it fits perfectly within your <strong>90-minute</strong> window.",
-        "Highly rated by users with similar <strong>mystery and thriller</strong> taste."
-      ]
-    }
-  ];
-
-  function swapCard() {
-    if (swapCount >= swapData.length) return;
-
-    const card = document.getElementById('card1');
-    const chips = document.getElementById('chips-section');
-
-    // Reveal chips on first swap
-    if (swapCount === 0) {
-      chips.classList.add('visible');
-    }
-
-    // Exit animation
-    card.classList.add('card-exiting');
-
-    setTimeout(() => {
-      // Build new card HTML
-      const d = swapData[swapCount];
-      const gradients = ['p1','p2','p3'];
-      const grad = gradients[(swapCount + 1) % 3];
-
-      card.innerHTML = `
-        <div class="new-badge">New Pick</div>
-        <div class="rec-card-top">
-          <div class="poster"><div class="poster-img ${grad}"><div class="poster-emoji">${d.emoji}</div></div></div>
-          <div class="rec-meta-col">
-            <div class="rec-title">${d.title}</div>
-            <div class="meta-pills">
-              <span class="meta-pill mp-r">${d.rating}</span>
-              <span class="meta-pill mp-t">${d.time}</span>
-              <span class="meta-pill mp-g">${d.genre}</span>
-            </div>
-            <div class="rec-match">${d.match}</div>
-            <div class="rec-synopsis">${d.synopsis}</div>
-          </div>
-        </div>
-        <div class="rec-why">
-          <div class="rec-why-label">Recommended because</div>
-          <div class="rec-why-reasons">
-            ${d.why.map(r => `<div class="rec-why-row"><div class="why-bullet"></div><div class="why-line">${r}</div></div>`).join('')}
-          </div>
-        </div>
-        <div class="rec-actions">
-          <button class="btn-watch" onclick="openDetail()">▶ Watch Now</button>
-          <button class="btn-save"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></button>
-          <button class="btn-not-feeling" onclick="swapCard()">Not Feeling It</button>
-        </div>`;
-
-      card.classList.remove('card-exiting');
-      card.classList.add('card-entering');
-      card.style.opacity = '';
-      card.style.transform = '';
-      card.style.animation = '';
-      setTimeout(() => card.classList.remove('card-entering'), 400);
-      swapCount++;
+          results.style.transform = 'scale(1)';
+          setTimeout(() => {
+            results.style.cssText = '';
+            _unlockTransition();
+          }, 360);
+        }, 240);
+      }, LOADING_DURATION);
     }, 190);
+  }, 280); // small delay after sheet close
+}
+
+/* ── Hero swap (Not Feeling It) ── */
+let swapN = 0;
+const MAX_SWAPS = 2;
+const swaps = [
+  {
+    poster:'https://media.themoviedb.org/t/p/w780/rGfGfgL2pEPCfhIvqHXieXFn7gp.jpg',
+    title:'Bird Box', rt:'15+', time:'2h 4m', genre:'Horror',
+    /* Point 6: emotional, reassuring primary line */
+    why:'Something gripping for a quiet night in. We think you\'ll be hooked from the first scene.',    detail:[
+      'You said you want to <strong>unwind</strong> — this one keeps you engaged without being exhausting.',
+      'It matches the <strong>tense, suspenseful</strong> films you tend to finish in one go.',
+      'People who watch alone give this <strong>consistently high ratings</strong>.'
+    ]
+  },
+  {
+    poster:'https://media.themoviedb.org/t/p/w780/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg',
+    title:'Inception', rt:'13+', time:'2h 28m', genre:'Sci-Fi',
+    /* Point 6: emotional, reassuring — acknowledges the "something different" choice */
+    why:'Something different from your usual favorites — and we think that\'s exactly what tonight calls for.',
+    detail:[
+      'You told us you\'re open to <strong>something new</strong> tonight — this is a great moment for it.',
+      'It\'s a step outside your usual genres, but it\'s <strong>consistently one people love</strong>.',
+      'Viewers who pick it on a whim <strong>rarely regret it</strong>.'
+    ]
+  }
+];
+
+function swapHero() {
+  if (_isTransitioning) return;
+  if (swapN >= MAX_SWAPS) return;
+  document.getElementById('chips-wrap').classList.add('open');
+
+  const card   = document.getElementById('hero-card');
+  const nfiBtn = document.getElementById('nfi-btn');
+
+  // Exit
+  card.style.transition = `opacity 180ms ${EASE}, transform 180ms ${EASE}`;
+  card.style.opacity    = '0';
+  card.style.transform  = 'translateX(-20px)';
+
+  setTimeout(() => {
+    const d = swaps[swapN++];
+    // Tech-03: innerHTML used for prototype only — production must sanitise or use DOM API
+    const posterImg = document.getElementById('hero-poster-img');
+    if (posterImg) { posterImg.src = d.poster; posterImg.alt = d.title; }
+    document.getElementById('hero-title').textContent   = d.title;
+    document.getElementById('hero-why').innerHTML       = d.why;
+    card.querySelector('.mp-r').textContent = d.rt;
+    card.querySelector('.mp-t').textContent = d.time;
+    card.querySelector('.mp-g').textContent = d.genre;
+
+    // Update expand detail rows
+    const detailInner = document.querySelector('.why-detail-inner');
+    if (detailInner && d.detail) {
+      detailInner.innerHTML = d.detail.map(t =>
+        `<div class="why-detail-row"><div class="why-detail-dot"></div><div class="why-detail-text">${t}</div></div>`
+      ).join('');
+    }
+
+    // Collapse expand if open
+    const detailBox = document.getElementById('why-detail-box');
+    const expandBtn = document.getElementById('why-expand-btn');
+    if (detailBox) { detailBox.classList.remove('open'); }
+    if (expandBtn) { expandBtn.classList.remove('open'); expandBtn.setAttribute('aria-expanded','false'); }
+
+    // Enter
+    card.style.transition = 'none';
+    card.style.transform  = 'translateX(20px)';
+    card.offsetHeight;
+    card.style.transition = `opacity 250ms ${EASE}, transform 250ms ${EASE}`;
+    card.style.opacity    = '1';
+    card.style.transform  = 'translateX(0)';
+    setTimeout(() => { card.style.cssText = ''; }, 270);
+
+    // P2: swap exhaustion — disable NFI after MAX_SWAPS, hint user toward chips
+    if (swapN >= MAX_SWAPS) {
+      nfiBtn.disabled   = true;
+      nfiBtn.textContent = 'Try a chip above';
+      nfiBtn.classList.add('is-exhausted');
+    }
+  }, 190);
+}
+
+/* ── Chip selection triggers swap ── */
+function pickChip(el) {
+  if (swapN >= MAX_SWAPS) {
+    /* Visual flash feedback — class driven, auto-removed after 600ms */
+    el.classList.add('is-flashing');
+    setTimeout(() => { el.classList.remove('is-flashing'); }, 600);
+    return;
+  }
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  _swapTimer = _clearTimer(_swapTimer);
+  _swapTimer = setTimeout(() => { _swapTimer = null; swapHero(); }, 150);
+}
+
+/* ── Reset flow — back to homepage, clear all selections ── */
+function resetFlow() {
+  // Reset conversational sheet state
+  resetConvSheet();
+
+  // Restore companion banner if it was dismissed
+  const banner = document.getElementById('companion-banner');
+  if (banner) banner.classList.remove('dismissed');
+
+  // Reset hero card to default
+  swapN = 0;
+  document.getElementById('hero-title').textContent = 'Shutter Island';
+  const rPoster = document.getElementById('hero-poster-img');
+  if (rPoster) { rPoster.src = 'https://media.themoviedb.org/t/p/w780/fchV38oThNUvxmqeAC2gUVOoK34.jpg'; rPoster.alt = 'Shutter Island'; }
+  document.getElementById('hero-why').innerHTML =
+    'Perfect for winding down tonight. We think you\'ll genuinely enjoy this one.';
+  const card = document.getElementById('hero-card');
+  if (card) {
+    card.querySelector('.mp-r').textContent = '16+';
+    card.querySelector('.mp-t').textContent = '2h 18m';
+    card.querySelector('.mp-g').textContent = 'Thriller';
   }
 
-  function selectChip(el) {
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-    el.classList.add('active');
-    // Trigger a card swap to reflect the chip
-    setTimeout(() => swapCard(), 200);
+  // Reset NFI button
+  const nfiBtn = document.getElementById('nfi-btn');
+  if (nfiBtn) {
+    nfiBtn.disabled    = false;
+    nfiBtn.textContent = 'Not Feeling It';
+    nfiBtn.classList.remove('is-exhausted');
   }
 
-  /* ══════════════════════════════════════
-     5. MOVIE DETAIL — SCALE-UP TRANSITION
-  ══════════════════════════════════════ */
-  function openDetail() {
-    const results = document.getElementById('screen-results');
-    const detail  = document.getElementById('screen-detail');
+  // Collapse chips strip
+  const chips = document.getElementById('chips-wrap');
+  if (chips) chips.classList.remove('open');
 
-    results.style.transition = `opacity 200ms ${EASE_OUT}`;
-    results.style.opacity = '0';
+  // Collapse why-detail if open
+  const detailBox = document.getElementById('why-detail-box');
+  const expBtn    = document.getElementById('why-expand-btn');
+  if (detailBox) { detailBox.classList.remove('open'); }
+  if (expBtn)    { expBtn.classList.remove('open'); expBtn.setAttribute('aria-expanded','false'); }
 
+  /* NEW-01 fixed: restore why-detail-inner to Shutter Island default rows */
+  const detailInner = document.querySelector('.why-detail-inner');
+  if (detailInner) {
+    detailInner.innerHTML = `
+      <div class="why-detail-row"><div class="why-detail-dot"></div><div class="why-detail-text">You told us you want to <strong>unwind tonight</strong> — this one pulls you in without demanding too much.</div></div>
+      <div class="why-detail-row"><div class="why-detail-dot"></div><div class="why-detail-text">It's close to the <strong>psychological thrillers</strong> you keep coming back to.</div></div>
+      <div class="why-detail-row"><div class="why-detail-dot"></div><div class="why-detail-text">Others who unwind with this kind of film <strong>almost always finish it</strong> in one sitting.</div></div>`;
+  }
+
+  /* NEW-03 fixed: clear .on class from any selected chips */
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+
+  /* BUG-03: reset scroll positions so screens always re-open at top */
+  ['s-results','s-browse','s-detail'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.scrollTop = 0;
+  });
+
+  // Navigate back to home
+  goTo('s-home', 'back');
+}
+
+/* ── Progressive Disclosure: expand why reasoning ── */
+function toggleWhyExpand() {
+  const btn    = document.getElementById('why-expand-btn');
+  const detail = document.getElementById('why-detail-box');
+  const isOpen = detail.classList.contains('open');
+  detail.classList.toggle('open', !isOpen);
+  btn.classList.toggle('open', !isOpen);
+  btn.setAttribute('aria-expanded', String(!isOpen));
+}
+
+/* ── UX-03 + A11Y-03: Browse card opens detail with correct title ── */
+const browseMovies = {
+  'Gone Girl':        { poster:'https://media.themoviedb.org/t/p/w780/ts996lKsxvjkO2yiYG0ht4qAicO.jpg', year:'2014', rt:'16+', runtime:'2h 29m', synopsis:'A woman\'s disappearance on her wedding anniversary leads to a media frenzy as her husband becomes the prime suspect in a twisting psychological thriller.' },
+  'Inception':        { poster:'https://media.themoviedb.org/t/p/w780/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg', year:'2010', rt:'13+', runtime:'2h 28m', synopsis:'A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea in the mind of a C.E.O.' },
+  'Prisoners':        { poster:'https://media.themoviedb.org/t/p/w780/uhviyknTT5cEQXbn6vWIqfM4vGm.jpg', year:'2013', rt:'16+', runtime:'2h 33m', synopsis:'When two young girls go missing, a desperate father takes matters into his own hands while a detective closes in on the truth.' },
+  'Seven':            { poster:'https://media.themoviedb.org/t/p/w780/191nKfP0ehp3uIvWqgPbFmI4lv9.jpg', year:'1995', rt:'16+', runtime:'2h 7m',  synopsis:'Two detectives hunt a serial killer who uses the seven deadly sins as his modus operandi in this relentlessly dark thriller.' },
+  'Knives Out':       { poster:'https://media.themoviedb.org/t/p/w780/pThyQovXQrw2m0s9x82twj48Jq4.jpg', year:'2019', rt:'13+', runtime:'2h 10m', synopsis:'A brilliant detective investigates the death of a patriarch in a sharp, witty whodunit that subverts every genre expectation.' },
+  'The Dark Knight':  { poster:'https://media.themoviedb.org/t/p/w780/qJ2tW6WMUDux911r6m7haRef0WH.jpg', year:'2008', rt:'13+', runtime:'2h 32m', synopsis:'Batman faces the Joker, a criminal mastermind who plunges Gotham into anarchy in pursuit of proving that even heroes can fall.' },
+  'Interstellar':     { poster:'https://media.themoviedb.org/t/p/w780/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg', year:'2014', rt:'PG', runtime:'2h 49m',  synopsis:'A team of explorers travel through a wormhole in space in an attempt to ensure humanity\'s survival as Earth\'s resources dwindle.' },
+  'Bird Box':         { poster:'https://media.themoviedb.org/t/p/w780/rGfGfgL2pEPCfhIvqHXieXFn7gp.jpg', year:'2018', rt:'15+', runtime:'2h 4m',  synopsis:'A mother must navigate a blindfolded journey through a post-apocalyptic world haunted by unseen creatures that drive people to madness.' },
+  'Parasite':         { poster:'https://media.themoviedb.org/t/p/w780/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg', year:'2019', rt:'15+', runtime:'2h 12m', synopsis:'Greed and class discrimination threaten the newly formed symbiotic relationship between the wealthy Park family and the poor Kim family.' }
+};
+
+function browseDetail(card) {
+  if (_isTransitioning) return;
+
+  const title = card.dataset.title || card.getAttribute('aria-label');
+  const movie = browseMovies[title];
+  if (!movie) return;
+
+  _lockTransition();
+  _onScreenChange('s-detail');
+  _detailSource = 's-browse';
+
+  /* STATE-02 + ARCH-02 fixed: all queries scoped to #s-detail */
+  const det = document.getElementById('s-detail');
+  /* BUG-03 partial: reset scroll so detail always opens at top */
+  det.scrollTop = 0;
+  det.querySelector('.d-title').textContent    = title;
+  /* no match % per design principles — removed d-match update */
+  det.querySelector('.d-year').textContent     = movie.year;
+  det.querySelector('.d-rt').textContent       = movie.runtime;
+  /* DATA-01 fixed: target first badge explicitly */
+  det.querySelectorAll('.d-badge')[0].textContent = movie.rt;
+  det.querySelector('.d-synopsis').textContent = movie.synopsis;
+  const dhImg = det.querySelector('.dh-cover-img');
+  if (dhImg) { dhImg.src = movie.poster; dhImg.alt = title; }
+
+  /* STATE-02: update why-box to reflect this movie, not the default */
+  det.querySelector('.why-rows').innerHTML = `
+    <div class="why-row"><div class="why-ico" aria-hidden="true">🎬</div><div class="why-txt">A great choice based on tonight's mood — <strong>similar films rate highly</strong> for evenings like this.</div></div>
+    <div class="why-row"><div class="why-ico" aria-hidden="true">🎯</div><div class="why-txt">It fits the genre you <strong>tend to enjoy</strong> — familiar enough to settle into.</div></div>
+    <div class="why-row"><div class="why-ico" aria-hidden="true">⭐</div><div class="why-txt">Viewers who pick this one <strong>rarely stop before the credits</strong>.</div></div>`;
+  det.querySelector('.why-close').textContent = 'We think this is a solid choice for tonight.';
+
+  // Navigate to detail
+  const browse = document.getElementById('s-browse');
+  const detail = document.getElementById('s-detail');
+  browse.style.transition = `opacity 200ms ${EASE}`;
+  browse.style.opacity    = '0';
+  setTimeout(() => {
+    browse.classList.remove('active');
+    browse.style.cssText = '';
+    detail.style.cssText = `display:flex;opacity:0;transform:translateY(22px) scale(0.97);transition:none;`;
+    detail.offsetHeight;
+    detail.classList.add('active');
+    detail.style.transition = `opacity 320ms ${EASE}, transform 320ms ${EASE}`;
+    detail.style.opacity    = '1';
+    detail.style.transform  = 'translateY(0) scale(1)';
     setTimeout(() => {
-      results.classList.remove('active');
-      results.style.cssText = '';
+      detail.style.cssText = '';
+      document.getElementById('app').style.minHeight = detail.scrollHeight + 'px';
+      _unlockTransition();
+    }, 340);
+  }, 190);
+}
 
-      detail.style.display = 'flex';
-      detail.style.opacity = '0';
-      detail.style.transform = 'translateY(24px) scale(0.97)';
-      detail.style.transition = 'none';
-      detail.offsetHeight;
-      detail.classList.add('active');
-      detail.style.transition = `opacity 320ms ${EASE_OUT}, transform 320ms ${EASE_OUT}`;
-      detail.style.opacity = '1';
-      detail.style.transform = 'translateY(0) scale(1)';
-      setTimeout(() => { detail.style.cssText = ''; }, 350);
-    }, 180);
+/* Point 9: startWatching — triggered by Play button on detail page.
+   In production this would hand off to the video player.
+   In prototype it arms the feedback loop (3s simulates ~30s of watch time). */
+function startWatching() {
+  /* Cancel any previous timer before arming a new one */
+  feedbackTimer = _clearTimer(feedbackTimer);
+  feedbackTimer = setTimeout(() => { feedbackTimer = null; showFeedback(); }, 3000);
+}
+
+function showFeedback() {
+  /* Guard: only show feedback if we're still on the detail screen */
+  const active = document.querySelector('.screen.active');
+  if (!active || active.id !== 's-detail') return;
+
+  const ask = document.getElementById('feedback-ask');
+  if (ask) ask.classList.remove('is-hidden');
+  document.getElementById('feedback-confirmed').classList.remove('show');
+  const overlay = document.getElementById('feedback-overlay');
+  overlay.classList.add('open');
+  setTimeout(() => {
+    const firstBtn = overlay.querySelector('button:not([disabled])');
+    if (firstBtn) firstBtn.focus();
+  }, 310);
+}
+
+function dismissFeedback() {
+  document.getElementById('feedback-overlay').classList.remove('open');
+  const ask = document.getElementById('feedback-ask');
+  if (ask) ask.classList.remove('is-hidden');
+  document.getElementById('feedback-confirmed').classList.remove('show');
+  feedbackTimer = _clearTimer(feedbackTimer);
+}
+
+function submitFeedback(response) {
+  const ask = document.getElementById('feedback-ask');
+  if (ask) ask.classList.add('is-hidden');
+  const confirmed = document.getElementById('feedback-confirmed');
+  confirmed.classList.add('show');
+
+  if (response === 'yes') {
+    document.getElementById('fb-confirmed-title').textContent = 'Glad it hit right.';
+    document.getElementById('fb-confirmed-sub').textContent   = 'We\'ll remember this for next time you want to unwind.';
+  } else {
+    document.getElementById('fb-confirmed-title').textContent = 'Got it — noted.';
+    document.getElementById('fb-confirmed-sub').textContent   = 'Next time we\'ll push you toward something a little different.';
   }
-</script>
+
+  feedbackTimer = _clearTimer(feedbackTimer);
+  feedbackTimer = setTimeout(() => { feedbackTimer = null; dismissFeedback(); }, FEEDBACK_DISMISS_DURATION);
+}
+
+/* Tracks which screen opened the detail, so back button returns correctly */
+let _detailSource = 's-results';
+
+function detailBack() {
+  goTo(_detailSource, 'back');
+}
+
+/* ── Open detail — accepts a movie key, looks up from detailMovies dict ── */
+const detailMovies = {
+  'Shutter Island': {
+    poster:   'https://media.themoviedb.org/t/p/w780/fchV38oThNUvxmqeAC2gUVOoK34.jpg',
+    year:     '2010', rt: '16+', runtime: '2h 18m',
+    synopsis: 'In 1954, a US Marshal investigates the disappearance of a murderer who escaped from a hospital for the criminally insane on a remote island. As the investigation deepens, the line between reality and delusion begins to blur.',
+    why: [
+      { ico:'🌙', txt:'You wanted to <strong>unwind tonight</strong> — this pulls you in without demanding too much.' },
+      { ico:'🎯', txt:'It\'s from a genre you <strong>keep coming back to</strong> — familiar enough to settle into.' },
+      { ico:'⭐', txt:'People who pick this on nights like yours <strong>almost always finish it</strong>.' }
+    ],
+    close: 'We think you\'ll genuinely enjoy this one tonight.'
+  },
+  'Bird Box': {
+    poster:   'https://media.themoviedb.org/t/p/w780/rGfGfgL2pEPCfhIvqHXieXFn7gp.jpg',
+    year:     '2018', rt: '15+', runtime: '2h 4m',
+    synopsis: 'A mother must navigate a blindfolded journey through a post-apocalyptic world haunted by unseen creatures that drive people to madness.',
+    why: [
+      { ico:'🌙', txt:'You said you want to <strong>unwind</strong> — this one keeps you engaged without being exhausting.' },
+      { ico:'🎯', txt:'It matches the <strong>tense, suspenseful</strong> films you tend to finish in one go.' },
+      { ico:'⭐', txt:'People who watch alone give this <strong>consistently high ratings</strong>.' }
+    ],
+    close: 'We think you\'ll be hooked from the first scene.'
+  },
+  'Knives Out': {
+    poster:   'https://media.themoviedb.org/t/p/w780/pThyQovXQrw2m0s9x82twj48Jq4.jpg',
+    year:     '2019', rt: '13+', runtime: '2h 10m',
+    synopsis: 'A brilliant detective investigates the death of a patriarch in a sharp, witty whodunit that subverts every genre expectation.',
+    why: [
+      { ico:'🎬', txt:'A great choice for tonight — it keeps you <strong>guessing until the very end</strong>.' },
+      { ico:'🎯', txt:'It fits the <strong>mystery and thriller</strong> genres you tend to enjoy.' },
+      { ico:'⭐', txt:'Viewers who pick this one on a quiet night <strong>rarely stop before the credits</strong>.' }
+    ],
+    close: 'Witty, satisfying — something you\'ll still be thinking about tomorrow.'
+  },
+  'Inception': {
+    poster:   'https://media.themoviedb.org/t/p/w780/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg',
+    year:     '2010', rt: '13+', runtime: '2h 28m',
+    synopsis: 'A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea in the mind of a C.E.O.',
+    why: [
+      { ico:'🌍', txt:'You told us you\'re open to <strong>something new</strong> tonight — this is a great moment for it.' },
+      { ico:'🎯', txt:'It\'s a step outside your usual genres, but <strong>consistently one people love</strong>.' },
+      { ico:'⭐', txt:'Viewers who pick it on a whim <strong>rarely regret it</strong>.' }
+    ],
+    close: 'We think that\'s exactly what tonight calls for.'
+  }
+};
+
+function openDetail(movieKey) {
+  if (_isTransitioning) return;
+  _lockTransition();
+  _onScreenChange('s-detail');
+
+  const title = movieKey || document.getElementById('hero-title').textContent;
+  const movie = detailMovies[title] || detailMovies['Shutter Island'];
+  _detailSource = 's-results';
+
+  const det = document.getElementById('s-detail');
+  /* BUG-03: reset scroll so detail always opens at top */
+  det.scrollTop = 0;
+  det.querySelector('.d-title').textContent = title;
+  det.querySelector('.d-year').textContent  = movie.year;
+  det.querySelector('.d-rt').textContent    = movie.runtime;
+  document.querySelectorAll('#s-detail .d-badge')[0].textContent = movie.rt;
+  det.querySelector('.d-synopsis').textContent = movie.synopsis;
+  det.querySelector('.why-rows').innerHTML = movie.why.map(r =>
+    `<div class="why-row"><div class="why-ico" aria-hidden="true">${r.ico}</div><div class="why-txt">${r.txt}</div></div>`
+  ).join('');
+  det.querySelector('.why-close').textContent = movie.close;
+  const dhImg = det.querySelector('.dh-cover-img');
+  if (dhImg) { dhImg.src = movie.poster; dhImg.alt = title; }
+
+  /* NEW-04: feedbackTimer only armed by startWatching(), not here */
+
+  const results = document.getElementById('s-results');
+  results.style.transition = `opacity 200ms ${EASE}`;
+  results.style.opacity    = '0';
+  setTimeout(() => {
+    results.classList.remove('active');
+    results.style.cssText = '';
+    det.style.cssText  = `display:flex;opacity:0;transform:translateY(22px) scale(0.97);transition:none;`;
+    det.offsetHeight;
+    det.classList.add('active');
+    det.style.transition = `opacity 320ms ${EASE}, transform 320ms ${EASE}`;
+    det.style.opacity    = '1';
+    det.style.transform  = 'translateY(0) scale(1)';
+    setTimeout(() => {
+      det.style.cssText = '';
+      document.getElementById('app').style.minHeight = det.scrollHeight + 'px';
+      _unlockTransition();
+    }, 340);
+  }, 190);
+}
+function openBrowse() {
+  if (_isTransitioning) return;
+  _lockTransition();
+  _onScreenChange('s-browse');
+
+  const results = document.getElementById('s-results');
+  const browse  = document.getElementById('s-browse');
+
+  results.style.transition = `opacity 200ms ${EASE}, transform 200ms ${EASE}`;
+  results.style.opacity    = '0';
+  results.style.transform  = 'translateX(-28px)';
+
+  setTimeout(() => {
+    results.classList.remove('active');
+    results.style.cssText = '';
+    browse.style.cssText  = `display:flex;opacity:0;transform:translateX(28px);transition:none;`;
+    browse.offsetHeight;
+    browse.classList.add('active');
+    browse.style.transition = `opacity 280ms ${EASE}, transform 280ms ${EASE}`;
+    browse.style.opacity    = '1';
+    browse.style.transform  = 'translateX(0)';
+    setTimeout(() => {
+      browse.style.cssText = '';
+      document.getElementById('app').style.minHeight = browse.scrollHeight + 'px';
+      _unlockTransition();
+    }, 300);
+  }, 190);
+}
+
+/* ── Open Browse Similar screen ── */</script>
 </body>
 </html>
+
+
+
+
